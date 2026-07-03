@@ -1113,11 +1113,20 @@
     const DB_NAME = "focusTrackerDB";
     const OLD_DB_NAME = "todoCounterDB";
     const DB_VERSION = 2;
+    const SUPABASE_URL = "https://sgepmnragvcivagcyrir.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_JXQ2EKXIDQyg9WvaaPfjQg_-09_ZUA4";
+    const APP_KEY = "ft_9f4d2b7c_focus_tracker_2026";
     const PROFILE_STORE = "profiles";
     const COUNT_STORE = "profileCounts";
     const SESSION_STORE = "focusSessions";
     const LEGACY_STORE = "dailyCounts";
     const SELECTED_PROFILE_KEY = "focusTracker:selectedProfile";
+    const CLOUD_MIGRATION_KEY = "focusTracker:cloudMigrationComplete";
+    const TABLES = {
+      [PROFILE_STORE]: "focus_profiles",
+      [COUNT_STORE]: "focus_counts",
+      [SESSION_STORE]: "focus_sessions",
+    };
 
     const defaults = {
       target: 30,
@@ -1277,7 +1286,15 @@
       return `${profileId}:${day}`;
     }
 
-    function openDatabase() {
+    async function openDatabase() {
+      try {
+        await cloudRequest(`${TABLES[PROFILE_STORE]}?select=id&limit=1`);
+        dbMode = "supabase";
+        return null;
+      } catch (error) {
+        console.warn("Supabase nicht erreichbar, nutze lokale Speicherung.", error);
+      }
+
       return new Promise((resolve) => {
         if (!("indexedDB" in window)) {
           dbMode = "localstorage";
@@ -1285,6 +1302,7 @@
           return;
         }
 
+        dbMode = "indexeddb";
         const request = indexedDB.open(DB_NAME, DB_VERSION);
 
         request.onupgradeneeded = () => {
@@ -1312,11 +1330,114 @@
       });
     }
 
+    async function cloudRequest(path, options = {}) {
+      const headers = {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${SUPABASE_KEY}`,
+        ...options.headers,
+      };
+
+      if (options.body && !headers["Content-Type"]) {
+        headers["Content-Type"] = "application/json";
+      }
+
+      const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+        ...options,
+        headers,
+      });
+
+      if (!response.ok) {
+        const message = await response.text();
+        throw new Error(message || `Supabase request failed: ${response.status}`);
+      }
+
+      if (response.status === 204) return null;
+      const text = await response.text();
+      return text ? JSON.parse(text) : null;
+    }
+
+    function toDbRecord(storeName, record) {
+      if (storeName === PROFILE_STORE) {
+        return {
+          app_key: APP_KEY,
+          id: record.id,
+          name: record.name,
+          target: record.target,
+          focus_minutes: record.focusMinutes,
+          short_minutes: record.shortMinutes,
+          long_minutes: record.longMinutes,
+          created_at: record.createdAt,
+          updated_at: record.updatedAt,
+        };
+      }
+
+      if (storeName === COUNT_STORE) {
+        return {
+          app_key: APP_KEY,
+          id: record.id,
+          profile_id: record.profileId,
+          date: record.date,
+          count: record.count,
+          updated_at: record.updatedAt,
+        };
+      }
+
+      return {
+        app_key: APP_KEY,
+        id: record.id,
+        profile_id: record.profileId,
+        date: record.date,
+        mode: record.mode,
+        minutes: record.minutes,
+        completed_at: record.completedAt,
+      };
+    }
+
+    function fromDbRecord(storeName, record) {
+      if (storeName === PROFILE_STORE) {
+        return {
+          id: record.id,
+          name: record.name,
+          target: record.target,
+          focusMinutes: record.focus_minutes,
+          shortMinutes: record.short_minutes,
+          longMinutes: record.long_minutes,
+          createdAt: record.created_at,
+          updatedAt: record.updated_at,
+        };
+      }
+
+      if (storeName === COUNT_STORE) {
+        return {
+          id: record.id,
+          profileId: record.profile_id,
+          date: record.date,
+          count: record.count,
+          updatedAt: record.updated_at,
+        };
+      }
+
+      return {
+        id: record.id,
+        profileId: record.profile_id,
+        date: record.date,
+        mode: record.mode,
+        minutes: record.minutes,
+        completedAt: record.completed_at,
+      };
+    }
+
     function txStore(storeName, mode) {
       return db.transaction(storeName, mode).objectStore(storeName);
     }
 
     function getAll(storeName) {
+      if (dbMode === "supabase") {
+        const table = TABLES[storeName];
+        const order = storeName === PROFILE_STORE ? "created_at.asc" : storeName === SESSION_STORE ? "completed_at.asc" : "date.asc";
+        return cloudRequest(`${table}?select=*&app_key=eq.${APP_KEY}&order=${order}`).then((rows) => rows.map((row) => fromDbRecord(storeName, row)));
+      }
+
       if (dbMode === "localstorage" || !db) {
         const raw = localStorage.getItem(`focusTracker:${storeName}`);
         return Promise.resolve(raw ? JSON.parse(raw) : []);
@@ -1330,6 +1451,18 @@
     }
 
     function putRecord(storeName, record) {
+      if (dbMode === "supabase") {
+        const table = TABLES[storeName];
+        return cloudRequest(`${table}?on_conflict=id`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Prefer: "resolution=merge-duplicates,return=minimal",
+          },
+          body: JSON.stringify(toDbRecord(storeName, record)),
+        });
+      }
+
       if (dbMode === "localstorage" || !db) {
         const key = `focusTracker:${storeName}`;
         const rows = JSON.parse(localStorage.getItem(key) || "[]");
@@ -1346,6 +1479,12 @@
     }
 
     function deleteRecord(storeName, id) {
+      if (dbMode === "supabase") {
+        return cloudRequest(`${TABLES[storeName]}?id=eq.${encodeURIComponent(id)}`, {
+          method: "DELETE",
+        });
+      }
+
       if (dbMode === "localstorage" || !db) {
         const key = `focusTracker:${storeName}`;
         const rows = JSON.parse(localStorage.getItem(key) || "[]").filter((row) => row.id !== id);
@@ -1361,6 +1500,12 @@
     }
 
     function clearStore(storeName) {
+      if (dbMode === "supabase") {
+        return cloudRequest(`${TABLES[storeName]}?id=neq.__never__`, {
+          method: "DELETE",
+        });
+      }
+
       if (dbMode === "localstorage" || !db) {
         localStorage.setItem(`focusTracker:${storeName}`, "[]");
         return Promise.resolve();
@@ -1398,6 +1543,92 @@
       const savedProfile = localStorage.getItem(SELECTED_PROFILE_KEY);
       selectedProfileId = profiles.some((profile) => profile.id === savedProfile) ? savedProfile : profiles[0].id;
       localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+    }
+
+    async function migrateBrowserDataToCloud() {
+      if (dbMode !== "supabase" || localStorage.getItem(CLOUD_MIGRATION_KEY) === "1") return;
+
+      const localProfiles = await readIndexedStore(DB_NAME, PROFILE_STORE);
+      const localCounts = await readIndexedStore(DB_NAME, COUNT_STORE);
+      const localSessions = await readIndexedStore(DB_NAME, SESSION_STORE);
+      const legacyCounts = await readOldTodoCounterRows();
+      const localStorageProfiles = readLocalStorageStore(PROFILE_STORE);
+      const localStorageCounts = readLocalStorageStore(COUNT_STORE);
+      const localStorageSessions = readLocalStorageStore(SESSION_STORE);
+
+      const allProfiles = [...localProfiles, ...localStorageProfiles];
+      const allCounts = [...localCounts, ...localStorageCounts];
+      const allSessions = [...localSessions, ...localStorageSessions];
+
+      for (const profile of allProfiles) {
+        if (profile?.id) await putRecord(PROFILE_STORE, profile);
+      }
+
+      for (const row of legacyCounts) {
+        if (!row.date || !Number.isFinite(Number(row.count))) continue;
+        allCounts.push({
+          id: countId("noah", row.date),
+          profileId: "noah",
+          date: row.date,
+          count: Number(row.count) || 0,
+          updatedAt: row.updatedAt || new Date().toISOString(),
+        });
+      }
+
+      for (const count of allCounts) {
+        if (count?.id) await putRecord(COUNT_STORE, count);
+      }
+
+      for (const session of allSessions) {
+        if (session?.id) await putRecord(SESSION_STORE, session);
+      }
+
+      localStorage.setItem(CLOUD_MIGRATION_KEY, "1");
+
+      profiles = await getAll(PROFILE_STORE);
+      const countRows = await getAll(COUNT_STORE);
+      sessions = await getAll(SESSION_STORE);
+      counts = {};
+      countRows.forEach((row) => {
+        counts[row.id] = row;
+      });
+    }
+
+    function readLocalStorageStore(storeName) {
+      try {
+        return JSON.parse(localStorage.getItem(`focusTracker:${storeName}`) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function readIndexedStore(databaseName, storeName) {
+      if (!("indexedDB" in window)) return Promise.resolve([]);
+
+      return new Promise((resolve) => {
+        const request = indexedDB.open(databaseName);
+        request.onerror = () => resolve([]);
+        request.onsuccess = () => {
+          const localDb = request.result;
+          if (!localDb.objectStoreNames.contains(storeName)) {
+            localDb.close();
+            resolve([]);
+            return;
+          }
+
+          const transaction = localDb.transaction(storeName, "readonly");
+          const store = transaction.objectStore(storeName);
+          const getAllRequest = store.getAll();
+          getAllRequest.onsuccess = () => {
+            localDb.close();
+            resolve(getAllRequest.result || []);
+          };
+          getAllRequest.onerror = () => {
+            localDb.close();
+            resolve([]);
+          };
+        };
+      });
     }
 
     async function migrateLegacyCounts(profileId) {
@@ -1743,7 +1974,11 @@
       renderCalendar();
       renderStats();
       renderInsights();
-      els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Profil-Datenbank bereit." : "Lokale Profil-Speicherung bereit.";
+      if (dbMode === "supabase") {
+        els.dbNote.textContent = "Supabase verbunden. Daten werden cloudgespeichert.";
+      } else {
+        els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Profil-Datenbank bereit." : "Lokale Profil-Speicherung bereit.";
+      }
     }
 
     function resetTimerForMode(mode) {
@@ -1983,6 +2218,7 @@
     async function boot() {
       db = await openDatabase();
       await loadState();
+      await migrateBrowserDataToCloud();
       resetTimerForMode("focus");
       render();
     }
