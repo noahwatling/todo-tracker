@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>To-do Tracker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f4ef;
+      --ink: #181817;
+      --muted: #6f6a61;
+      --line: #d9d3c7;
+      --panel: #ffffff;
+      --teal: #007c72;
+      --teal-dark: #005f58;
+      --amber: #f0aa2a;
+      --red: #d94b3d;
+      --green-soft: #dff3ef;
+      --amber-soft: #fff1cf;
+      --shadow: 0 18px 55px rgba(39, 35, 28, 0.12);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app {
+      width: min(1180px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 42px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .brand {
+      display: grid;
+      gap: 3px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(28px, 4vw, 48px);
+      line-height: 0.98;
+      letter-spacing: 0;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-size: 15px;
+    }
+
+    .target {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 11px;
+      min-height: 48px;
+    }
+
+    .target label {
+      color: var(--muted);
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .target input {
+      width: 70px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 8px;
+      color: var(--ink);
+      background: #fffefa;
+      text-align: center;
+      font-weight: 800;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.88fr) minmax(420px, 1.12fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+    }
+
+    .today-panel {
+      padding: 22px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .date-line {
+      color: var(--muted);
+      font-size: 15px;
+      min-height: 22px;
+    }
+
+    .score {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      min-height: 126px;
+    }
+
+    .score strong {
+      font-size: clamp(86px, 14vw, 132px);
+      line-height: 0.8;
+      letter-spacing: 0;
+    }
+
+    .score span {
+      color: var(--muted);
+      font-size: 18px;
+      padding-bottom: 10px;
+    }
+
+    .meter {
+      display: grid;
+      gap: 9px;
+    }
+
+    .meter-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .bar {
+      height: 15px;
+      border-radius: 999px;
+      background: #ece7dc;
+      overflow: hidden;
+      border: 1px solid #ded7cb;
+    }
+
+    .bar > span {
+      display: block;
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--teal), var(--amber));
+      transition: width 180ms ease;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 52px;
+      gap: 10px;
+    }
+
+    .add {
+      min-height: 86px;
+      border-radius: 8px;
+      background: var(--teal);
+      color: white;
+      font-size: 42px;
+      font-weight: 900;
+      line-height: 1;
+      box-shadow: 0 13px 32px rgba(0, 124, 114, 0.24);
+      transition: transform 120ms ease, background 120ms ease;
+    }
+
+    .add:hover {
+      background: var(--teal-dark);
+    }
+
+    .add:active {
+      transform: translateY(2px) scale(0.99);
+    }
+
+    .undo {
+      min-height: 86px;
+      border-radius: 8px;
+      background: #f1ece2;
+      color: var(--ink);
+      font-size: 25px;
+      font-weight: 900;
+      border: 1px solid var(--line);
+    }
+
+    .undo:disabled {
+      color: #b5aea2;
+      cursor: not-allowed;
+    }
+
+    .status {
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--amber-soft);
+      color: #68460b;
+      font-weight: 760;
+    }
+
+    .status.done {
+      background: var(--green-soft);
+      color: #075f56;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 82px;
+      background: #fffefa;
+    }
+
+    .stat span {
+      display: block;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 7px;
+    }
+
+    .stat strong {
+      font-size: 28px;
+      letter-spacing: 0;
+    }
+
+    .month-panel {
+      padding: 18px;
+    }
+
+    .month-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .month-title {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .month-nav {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn,
+    .secondary {
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fffefa;
+      color: var(--ink);
+      min-height: 40px;
+      padding: 0 12px;
+      font-weight: 800;
+    }
+
+    .icon-btn {
+      width: 42px;
+      font-size: 21px;
+    }
+
+    .weekdays,
+    .calendar {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .weekdays {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .weekdays div {
+      text-align: center;
+    }
+
+    .day {
+      min-height: 86px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #fffefa;
+      padding: 8px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 4px;
+    }
+
+    .day.muted {
+      opacity: 0.45;
+    }
+
+    .day.today {
+      outline: 3px solid rgba(0, 124, 114, 0.22);
+      border-color: var(--teal);
+    }
+
+    .day.done {
+      background: var(--green-soft);
+      border-color: #9bd7ce;
+    }
+
+    .day.warn {
+      background: var(--amber-soft);
+      border-color: #f0d58a;
+    }
+
+    .day-number {
+      font-size: 13px;
+      font-weight: 850;
+      color: var(--muted);
+    }
+
+    .day-count {
+      align-self: center;
+      justify-self: center;
+      font-size: clamp(20px, 3vw, 31px);
+      font-weight: 930;
+      line-height: 1;
+    }
+
+    .day-mini {
+      height: 5px;
+      border-radius: 999px;
+      background: #e7dfd1;
+      overflow: hidden;
+    }
+
+    .day-mini span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: var(--teal);
+    }
+
+    .tools {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .tools-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .db-note {
+      min-height: 22px;
+    }
+
+    @media (max-width: 860px) {
+      .app {
+        width: min(100% - 24px, 680px);
+        padding-top: 18px;
+      }
+
+      .topbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .target {
+        justify-content: space-between;
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .stats {
+        grid-template-columns: 1fr;
+      }
+
+      .weekdays,
+      .calendar {
+        gap: 5px;
+      }
+
+      .day {
+        min-height: 66px;
+        padding: 6px;
+      }
+
+      .day-count {
+        font-size: 18px;
+      }
+
+      .tools {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .tools-actions {
+        justify-content: stretch;
+      }
+
+      .secondary {
+        flex: 1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand">
+        <h1>To-do Tracker</h1>
+        <span>Jeder Klick zählt für heute.</span>
+      </div>
+
+      <div class="target">
+        <label for="targetInput">Tagesziel</label>
+        <input id="targetInput" type="number" min="1" max="999" step="1" value="30" inputmode="numeric">
+      </div>
+    </header>
+
+    <section class="grid" aria-label="To-do Fortschritt">
+      <article class="panel today-panel">
+        <div class="date-line" id="todayDate"></div>
+
+        <div class="score" aria-live="polite">
+          <strong id="todayCount">0</strong>
+          <span>erledigt</span>
+        </div>
+
+        <div class="meter">
+          <div class="meter-top">
+            <span id="progressText">0 von 30</span>
+            <span id="remainingText">Noch 30</span>
+          </div>
+          <div class="bar" aria-hidden="true"><span id="progressBar"></span></div>
+        </div>
+
+        <div class="actions">
+          <button class="add" id="addBtn" type="button" aria-label="Erledigtes To-do hinzufügen">+</button>
+          <button class="undo" id="undoBtn" type="button" aria-label="Letzten Klick zurücknehmen">↶</button>
+        </div>
+
+        <div class="status" id="statusText">Heute geht noch was.</div>
+
+        <div class="stats" aria-label="Monatswerte">
+          <div class="stat">
+            <span>Diesen Monat</span>
+            <strong id="monthTotal">0</strong>
+          </div>
+          <div class="stat">
+            <span>Ziel-Tage</span>
+            <strong id="goalDays">0</strong>
+          </div>
+          <div class="stat">
+            <span>Bester Tag</span>
+            <strong id="bestDay">0</strong>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel month-panel">
+        <div class="month-head">
+          <h2 class="month-title" id="monthTitle">Monat</h2>
+          <div class="month-nav">
+            <button class="icon-btn" id="prevMonth" type="button" aria-label="Vorheriger Monat">‹</button>
+            <button class="icon-btn" id="nextMonth" type="button" aria-label="Nächster Monat">›</button>
+          </div>
+        </div>
+
+        <div class="weekdays" aria-hidden="true">
+          <div>Mo</div>
+          <div>Di</div>
+          <div>Mi</div>
+          <div>Do</div>
+          <div>Fr</div>
+          <div>Sa</div>
+          <div>So</div>
+        </div>
+
+        <div class="calendar" id="calendar"></div>
+
+        <div class="tools">
+          <span class="db-note" id="dbNote">Lokale Datenbank bereit.</span>
+          <div class="tools-actions">
+            <button class="secondary" id="todayBtn" type="button">Heute</button>
+            <button class="secondary" id="exportBtn" type="button">Export</button>
+            <button class="secondary" id="clearBtn" type="button">Reset</button>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const DB_NAME = "todoCounterDB";
+    const DB_VERSION = 1;
+    const STORE_NAME = "dailyCounts";
+    const SETTINGS_KEY = "todoCounterSettings";
+
+    const els = {
+      targetInput: document.getElementById("targetInput"),
+      todayDate: document.getElementById("todayDate"),
+      todayCount: document.getElementById("todayCount"),
+      progressText: document.getElementById("progressText"),
+      remainingText: document.getElementById("remainingText"),
+      progressBar: document.getElementById("progressBar"),
+      addBtn: document.getElementById("addBtn"),
+      undoBtn: document.getElementById("undoBtn"),
+      statusText: document.getElementById("statusText"),
+      monthTotal: document.getElementById("monthTotal"),
+      goalDays: document.getElementById("goalDays"),
+      bestDay: document.getElementById("bestDay"),
+      monthTitle: document.getElementById("monthTitle"),
+      calendar: document.getElementById("calendar"),
+      prevMonth: document.getElementById("prevMonth"),
+      nextMonth: document.getElementById("nextMonth"),
+      todayBtn: document.getElementById("todayBtn"),
+      exportBtn: document.getElementById("exportBtn"),
+      clearBtn: document.getElementById("clearBtn"),
+      dbNote: document.getElementById("dbNote"),
+    };
+
+    let db = null;
+    let records = {};
+    let target = 30;
+    let visibleMonth = new Date();
+    let dbMode = "indexeddb";
+
+    const pad = (value) => String(value).padStart(2, "0");
+
+    function dateKey(date = new Date()) {
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    function dateFromKey(key) {
+      const [year, month, day] = key.split("-").map(Number);
+      return new Date(year, month - 1, day);
+    }
+
+    function formatDate(key) {
+      return new Intl.DateTimeFormat("de-DE", {
+        weekday: "long",
+        day: "2-digit",
+        month: "long",
+        year: "numeric",
+      }).format(dateFromKey(key));
+    }
+
+    function monthLabel(date) {
+      return new Intl.DateTimeFormat("de-DE", {
+        month: "long",
+        year: "numeric",
+      }).format(date);
+    }
+
+    function loadSettings() {
+      try {
+        const settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+        target = Math.max(1, Number(settings.target) || 30);
+      } catch {
+        target = 30;
+      }
+      els.targetInput.value = target;
+    }
+
+    function saveSettings() {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ target }));
+    }
+
+    function openDatabase() {
+      return new Promise((resolve) => {
+        if (!("indexedDB" in window)) {
+          dbMode = "localstorage";
+          resolve(null);
+          return;
+        }
+
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: "date" });
+          }
+        };
+
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => {
+          dbMode = "localstorage";
+          resolve(null);
+        };
+      });
+    }
+
+    function storageKey(date) {
+      return `todoCounter:${date}`;
+    }
+
+    function getAllRecords() {
+      if (dbMode === "localstorage" || !db) {
+        const found = {};
+        Object.keys(localStorage).forEach((key) => {
+          if (key.startsWith("todoCounter:")) {
+            const date = key.replace("todoCounter:", "");
+            found[date] = {
+              date,
+              count: Number(localStorage.getItem(key)) || 0,
+              updatedAt: new Date().toISOString(),
+            };
+          }
+        });
+        return Promise.resolve(found);
+      }
+
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readonly");
+        const store = transaction.objectStore(STORE_NAME);
+        const request = store.getAll();
+        request.onsuccess = () => {
+          const found = {};
+          request.result.forEach((row) => {
+            found[row.date] = row;
+          });
+          resolve(found);
+        };
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function saveRecord(record) {
+      records[record.date] = record;
+
+      if (dbMode === "localstorage" || !db) {
+        localStorage.setItem(storageKey(record.date), String(record.count));
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readwrite");
+        const store = transaction.objectStore(STORE_NAME);
+        const request = store.put(record);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function clearRecords() {
+      records = {};
+
+      if (dbMode === "localstorage" || !db) {
+        Object.keys(localStorage).forEach((key) => {
+          if (key.startsWith("todoCounter:")) localStorage.removeItem(key);
+        });
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction(STORE_NAME, "readwrite");
+        const store = transaction.objectStore(STORE_NAME);
+        const request = store.clear();
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function setTodayCount(nextCount) {
+      const today = dateKey();
+      const count = Math.max(0, nextCount);
+      await saveRecord({
+        date: today,
+        count,
+        updatedAt: new Date().toISOString(),
+      });
+      render();
+    }
+
+    function monthKeys(date) {
+      const year = date.getFullYear();
+      const month = date.getMonth();
+      const first = new Date(year, month, 1);
+      const last = new Date(year, month + 1, 0);
+      const offset = (first.getDay() + 6) % 7;
+      const totalCells = Math.ceil((offset + last.getDate()) / 7) * 7;
+      const start = new Date(year, month, 1 - offset);
+
+      return Array.from({ length: totalCells }, (_, index) => {
+        const current = new Date(start);
+        current.setDate(start.getDate() + index);
+        return dateKey(current);
+      });
+    }
+
+    function currentMonthRecords() {
+      const prefix = `${visibleMonth.getFullYear()}-${pad(visibleMonth.getMonth() + 1)}-`;
+      return Object.values(records).filter((row) => row.date.startsWith(prefix));
+    }
+
+    function renderToday() {
+      const today = dateKey();
+      const count = records[today]?.count || 0;
+      const remaining = Math.max(target - count, 0);
+      const percent = Math.min((count / target) * 100, 100);
+
+      els.todayDate.textContent = formatDate(today);
+      els.todayCount.textContent = count;
+      els.progressText.textContent = `${count} von ${target}`;
+      els.remainingText.textContent = remaining === 0 ? "Ziel erreicht" : `Noch ${remaining}`;
+      els.progressBar.style.width = `${percent}%`;
+      els.undoBtn.disabled = count === 0;
+
+      if (remaining === 0) {
+        els.statusText.textContent = count === target ? "Sauber. Tagesziel erreicht." : `${count - target} über Ziel. Stark.`;
+        els.statusText.classList.add("done");
+      } else {
+        els.statusText.textContent = `Noch ${remaining} bis ${target}.`;
+        els.statusText.classList.remove("done");
+      }
+    }
+
+    function renderCalendar() {
+      const today = dateKey();
+      const activeMonth = visibleMonth.getMonth();
+      els.monthTitle.textContent = monthLabel(visibleMonth);
+      els.calendar.innerHTML = "";
+
+      monthKeys(visibleMonth).forEach((key) => {
+        const date = dateFromKey(key);
+        const count = records[key]?.count || 0;
+        const progress = Math.min((count / target) * 100, 100);
+        const day = document.createElement("div");
+        day.className = "day";
+
+        if (date.getMonth() !== activeMonth) day.classList.add("muted");
+        if (key === today) day.classList.add("today");
+        if (count >= target) day.classList.add("done");
+        if (count > 0 && count < target) day.classList.add("warn");
+
+        day.innerHTML = `
+          <div class="day-number">${date.getDate()}</div>
+          <div class="day-count">${count}</div>
+          <div class="day-mini" aria-hidden="true"><span style="width:${progress}%"></span></div>
+        `;
+        day.setAttribute("aria-label", `${formatDate(key)}: ${count} erledigt`);
+        els.calendar.appendChild(day);
+      });
+    }
+
+    function renderStats() {
+      const rows = currentMonthRecords();
+      const total = rows.reduce((sum, row) => sum + row.count, 0);
+      const goalDays = rows.filter((row) => row.count >= target).length;
+      const best = rows.reduce((max, row) => Math.max(max, row.count), 0);
+
+      els.monthTotal.textContent = total;
+      els.goalDays.textContent = goalDays;
+      els.bestDay.textContent = best;
+    }
+
+    function render() {
+      renderToday();
+      renderCalendar();
+      renderStats();
+      els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Datenbank bereit." : "Lokale Speicherung bereit.";
+    }
+
+    function exportData() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        target,
+        days: Object.values(records).sort((a, b) => a.date.localeCompare(b.date)),
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `todo-tracker-${dateKey()}.json`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    els.addBtn.addEventListener("click", () => {
+      const today = dateKey();
+      setTodayCount((records[today]?.count || 0) + 1);
+    });
+
+    els.undoBtn.addEventListener("click", () => {
+      const today = dateKey();
+      setTodayCount((records[today]?.count || 0) - 1);
+    });
+
+    els.targetInput.addEventListener("change", () => {
+      target = Math.max(1, Number(els.targetInput.value) || 30);
+      els.targetInput.value = target;
+      saveSettings();
+      render();
+    });
+
+    els.prevMonth.addEventListener("click", () => {
+      visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
+      render();
+    });
+
+    els.nextMonth.addEventListener("click", () => {
+      visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1);
+      render();
+    });
+
+    els.todayBtn.addEventListener("click", () => {
+      visibleMonth = new Date();
+      render();
+    });
+
+    els.exportBtn.addEventListener("click", exportData);
+
+    els.clearBtn.addEventListener("click", async () => {
+      const ok = window.confirm("Alle lokal gespeicherten To-do-Zahlen löschen?");
+      if (!ok) return;
+      await clearRecords();
+      render();
+    });
+
+    async function boot() {
+      loadSettings();
+      db = await openDatabase();
+      records = await getAllRecords();
+      render();
+    }
+
+    boot();
+  </script>
+</body>
+</html>
