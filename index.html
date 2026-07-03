@@ -3,22 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>To-do Tracker</title>
+  <title>Focus Tracker</title>
   <style>
     :root {
       color-scheme: light;
-      --bg: #f6f4ef;
+      --bg: #f5f2eb;
       --ink: #181817;
       --muted: #6f6a61;
-      --line: #d9d3c7;
-      --panel: #ffffff;
-      --teal: #007c72;
-      --teal-dark: #005f58;
-      --amber: #f0aa2a;
-      --red: #d94b3d;
-      --green-soft: #dff3ef;
-      --amber-soft: #fff1cf;
-      --shadow: 0 18px 55px rgba(39, 35, 28, 0.12);
+      --line: #d9d2c5;
+      --panel: #fffefa;
+      --soft: #ebe5d9;
+      --teal: #08766e;
+      --teal-2: #3f8d87;
+      --blue: #326f96;
+      --red: #b94b4a;
+      --amber: #efab2f;
+      --green-soft: #dff1ed;
+      --amber-soft: #fff0cc;
+      --red-soft: #f8e1df;
+      --shadow: 0 18px 55px rgba(37, 32, 25, 0.12);
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
@@ -34,7 +37,8 @@
     }
 
     button,
-    input {
+    input,
+    select {
       font: inherit;
     }
 
@@ -43,28 +47,33 @@
       cursor: pointer;
     }
 
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
     .app {
-      width: min(1180px, calc(100% - 32px));
+      width: min(1240px, calc(100% - 32px));
       margin: 0 auto;
-      padding: 28px 0 42px;
+      padding: 26px 0 42px;
     }
 
     .topbar {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 18px;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
 
     .brand {
       display: grid;
-      gap: 3px;
+      gap: 4px;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: clamp(28px, 4vw, 48px);
+      font-size: clamp(30px, 4vw, 50px);
       line-height: 0.98;
       letter-spacing: 0;
     }
@@ -74,38 +83,72 @@
       font-size: 15px;
     }
 
-    .target {
+    .profile-bar {
       display: flex;
       align-items: center;
+      justify-content: flex-end;
       gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .control {
+      display: flex;
+      align-items: center;
+      gap: 9px;
       background: var(--panel);
       border: 1px solid var(--line);
       border-radius: 8px;
-      padding: 9px 11px;
-      min-height: 48px;
+      padding: 8px 10px;
+      min-height: 46px;
     }
 
-    .target label {
+    .control label {
       color: var(--muted);
       font-size: 14px;
       white-space: nowrap;
     }
 
-    .target input {
-      width: 70px;
+    .control input,
+    .control select {
       border: 1px solid var(--line);
       border-radius: 6px;
       padding: 7px 8px;
       color: var(--ink);
-      background: #fffefa;
-      text-align: center;
+      background: #ffffff;
       font-weight: 800;
+      min-height: 34px;
     }
 
-    .grid {
+    .control input {
+      width: 72px;
+      text-align: center;
+    }
+
+    .control select {
+      max-width: 180px;
+    }
+
+    .secondary,
+    .icon-btn {
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      min-height: 42px;
+      padding: 0 13px;
+      font-weight: 850;
+    }
+
+    .icon-btn {
+      width: 42px;
+      font-size: 21px;
+      padding: 0;
+    }
+
+    .layout {
       display: grid;
-      grid-template-columns: minmax(320px, 0.88fr) minmax(420px, 1.12fr);
-      gap: 18px;
+      grid-template-columns: minmax(330px, 0.95fr) minmax(330px, 0.9fr) minmax(450px, 1.2fr);
+      gap: 16px;
       align-items: start;
     }
 
@@ -116,8 +159,121 @@
       box-shadow: var(--shadow);
     }
 
-    .today-panel {
+    .timer-panel {
+      overflow: hidden;
+    }
+
+    .timer-shell {
       padding: 22px;
+      background: var(--red);
+      color: white;
+      transition: background 160ms ease;
+    }
+
+    .timer-shell.break {
+      background: var(--teal-2);
+    }
+
+    .timer-shell.long {
+      background: var(--blue);
+    }
+
+    .timer-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    .timer-tab {
+      min-height: 39px;
+      border-radius: 8px;
+      color: white;
+      background: rgba(255, 255, 255, 0.14);
+      font-weight: 900;
+    }
+
+    .timer-tab.active {
+      background: rgba(30, 25, 24, 0.24);
+    }
+
+    .time {
+      text-align: center;
+      font-size: clamp(72px, 11vw, 118px);
+      line-height: 0.95;
+      font-weight: 940;
+      letter-spacing: 0;
+      font-variant-numeric: tabular-nums;
+      min-height: 122px;
+    }
+
+    .timer-actions {
+      display: grid;
+      grid-template-columns: 1fr 54px;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .primary {
+      min-height: 70px;
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--red);
+      font-size: 28px;
+      font-weight: 950;
+      box-shadow: 0 9px 0 rgba(0, 0, 0, 0.12);
+    }
+
+    .timer-shell.break .primary {
+      color: var(--teal);
+    }
+
+    .timer-shell.long .primary {
+      color: var(--blue);
+    }
+
+    .reset-timer {
+      min-height: 70px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      color: white;
+      font-size: 24px;
+      font-weight: 900;
+    }
+
+    .timer-settings {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      padding: 14px;
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      background: #fffefa;
+    }
+
+    .timer-setting {
+      display: grid;
+      gap: 6px;
+    }
+
+    .timer-setting label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .timer-setting input {
+      width: 100%;
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 8px;
+      text-align: center;
+      font-weight: 850;
+      background: #ffffff;
+    }
+
+    .today-panel {
+      padding: 21px;
       display: grid;
       gap: 18px;
     }
@@ -132,12 +288,12 @@
       display: flex;
       align-items: flex-end;
       gap: 12px;
-      min-height: 126px;
+      min-height: 114px;
     }
 
     .score strong {
-      font-size: clamp(86px, 14vw, 132px);
-      line-height: 0.8;
+      font-size: clamp(86px, 13vw, 122px);
+      line-height: 0.82;
       letter-spacing: 0;
     }
 
@@ -163,7 +319,7 @@
     .bar {
       height: 15px;
       border-radius: 999px;
-      background: #ece7dc;
+      background: #ece6dc;
       overflow: hidden;
       border: 1px solid #ded7cb;
     }
@@ -176,45 +332,31 @@
       transition: width 180ms ease;
     }
 
-    .actions {
+    .todo-actions {
       display: grid;
-      grid-template-columns: 1fr 52px;
+      grid-template-columns: 1fr 54px;
       gap: 10px;
     }
 
     .add {
-      min-height: 86px;
+      min-height: 82px;
       border-radius: 8px;
       background: var(--teal);
       color: white;
       font-size: 42px;
-      font-weight: 900;
+      font-weight: 950;
       line-height: 1;
-      box-shadow: 0 13px 32px rgba(0, 124, 114, 0.24);
-      transition: transform 120ms ease, background 120ms ease;
-    }
-
-    .add:hover {
-      background: var(--teal-dark);
-    }
-
-    .add:active {
-      transform: translateY(2px) scale(0.99);
+      box-shadow: 0 13px 32px rgba(8, 118, 110, 0.24);
     }
 
     .undo {
-      min-height: 86px;
+      min-height: 82px;
       border-radius: 8px;
-      background: #f1ece2;
+      background: #f1ebe1;
       color: var(--ink);
       font-size: 25px;
       font-weight: 900;
       border: 1px solid var(--line);
-    }
-
-    .undo:disabled {
-      color: #b5aea2;
-      cursor: not-allowed;
     }
 
     .status {
@@ -225,7 +367,7 @@
       padding: 10px 12px;
       background: var(--amber-soft);
       color: #68460b;
-      font-weight: 760;
+      font-weight: 800;
     }
 
     .status.done {
@@ -233,29 +375,29 @@
       color: #075f56;
     }
 
-    .stats {
+    .stat-row {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
     }
 
     .stat {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 12px;
-      min-height: 82px;
-      background: #fffefa;
+      min-height: 68px;
+      display: grid;
+      gap: 6px;
+      align-content: start;
     }
 
     .stat span {
-      display: block;
       color: var(--muted);
       font-size: 13px;
-      margin-bottom: 7px;
+      font-weight: 750;
     }
 
     .stat strong {
-      font-size: 28px;
+      font-size: 27px;
       letter-spacing: 0;
     }
 
@@ -282,22 +424,6 @@
       gap: 8px;
     }
 
-    .icon-btn,
-    .secondary {
-      border-radius: 8px;
-      border: 1px solid var(--line);
-      background: #fffefa;
-      color: var(--ink);
-      min-height: 40px;
-      padding: 0 12px;
-      font-weight: 800;
-    }
-
-    .icon-btn {
-      width: 42px;
-      font-size: 21px;
-    }
-
     .weekdays,
     .calendar {
       display: grid;
@@ -308,7 +434,7 @@
     .weekdays {
       color: var(--muted);
       font-size: 12px;
-      font-weight: 800;
+      font-weight: 850;
       text-transform: uppercase;
       margin-bottom: 8px;
     }
@@ -318,7 +444,7 @@
     }
 
     .day {
-      min-height: 86px;
+      min-height: 82px;
       border-radius: 8px;
       border: 1px solid var(--line);
       background: #fffefa;
@@ -329,22 +455,22 @@
     }
 
     .day.muted {
-      opacity: 0.45;
+      opacity: 0.42;
     }
 
     .day.today {
-      outline: 3px solid rgba(0, 124, 114, 0.22);
+      outline: 3px solid rgba(8, 118, 110, 0.2);
       border-color: var(--teal);
     }
 
     .day.done {
       background: var(--green-soft);
-      border-color: #9bd7ce;
+      border-color: #99d4cc;
     }
 
     .day.warn {
       background: var(--amber-soft);
-      border-color: #f0d58a;
+      border-color: #efd48a;
     }
 
     .day-number {
@@ -356,8 +482,8 @@
     .day-count {
       align-self: center;
       justify-self: center;
-      font-size: clamp(20px, 3vw, 31px);
-      font-weight: 930;
+      font-size: clamp(20px, 3vw, 30px);
+      font-weight: 940;
       line-height: 1;
     }
 
@@ -392,11 +518,127 @@
       justify-content: flex-end;
     }
 
-    .db-note {
-      min-height: 22px;
+    .report {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 1px solid var(--line);
     }
 
-    @media (max-width: 860px) {
+    .report-item {
+      display: grid;
+      gap: 5px;
+    }
+
+    .report-item span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    .report-item strong {
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background: rgba(24, 24, 23, 0.52);
+      z-index: 10;
+    }
+
+    .modal-backdrop.open {
+      display: grid;
+    }
+
+    .modal {
+      width: min(520px, 100%);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 18px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .modal h2 {
+      margin: 0;
+      font-size: 23px;
+      letter-spacing: 0;
+    }
+
+    .modal-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .field input {
+      min-height: 42px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 10px;
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 780;
+      width: 100%;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .save {
+      min-height: 42px;
+      border-radius: 8px;
+      background: var(--teal);
+      color: white;
+      padding: 0 15px;
+      font-weight: 900;
+    }
+
+    @media (max-width: 1120px) {
+      .layout {
+        grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
+      }
+
+      .month-panel {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @media (max-width: 760px) {
       .app {
         width: min(100% - 24px, 680px);
         padding-top: 18px;
@@ -407,17 +649,29 @@
         flex-direction: column;
       }
 
-      .target {
+      .profile-bar {
+        justify-content: stretch;
+      }
+
+      .control {
+        flex: 1;
         justify-content: space-between;
       }
 
-      .grid {
+      .layout {
         grid-template-columns: 1fr;
+      }
+
+      .month-panel {
+        grid-column: auto;
       }
     }
 
     @media (max-width: 560px) {
-      .stats {
+      .timer-settings,
+      .stat-row,
+      .report,
+      .modal-grid {
         grid-template-columns: 1fr;
       }
 
@@ -454,17 +708,56 @@
   <main class="app">
     <header class="topbar">
       <div class="brand">
-        <h1>To-do Tracker</h1>
-        <span>Jeder Klick zählt für heute.</span>
+        <h1>Focus Tracker</h1>
+        <span>To-dos zählen, Fokusphasen starten, Profile getrennt halten.</span>
       </div>
 
-      <div class="target">
-        <label for="targetInput">Tagesziel</label>
-        <input id="targetInput" type="number" min="1" max="999" step="1" value="30" inputmode="numeric">
+      <div class="profile-bar">
+        <div class="control">
+          <label for="profileSelect">Profil</label>
+          <select id="profileSelect"></select>
+        </div>
+        <button class="secondary" id="profileBtn" type="button">Profil</button>
+        <div class="control">
+          <label for="targetInput">Tagesziel</label>
+          <input id="targetInput" type="number" min="1" max="999" step="1" value="30" inputmode="numeric">
+        </div>
       </div>
     </header>
 
-    <section class="grid" aria-label="To-do Fortschritt">
+    <section class="layout" aria-label="Focus Tracker">
+      <article class="panel timer-panel">
+        <div class="timer-shell" id="timerShell">
+          <div class="timer-tabs" role="tablist" aria-label="Timer Modus">
+            <button class="timer-tab active" id="modeFocus" type="button" data-mode="focus">Pomodoro</button>
+            <button class="timer-tab" id="modeShort" type="button" data-mode="short">Short Break</button>
+            <button class="timer-tab" id="modeLong" type="button" data-mode="long">Long Break</button>
+          </div>
+
+          <div class="time" id="timerText" aria-live="polite">25:00</div>
+
+          <div class="timer-actions">
+            <button class="primary" id="timerToggle" type="button">START</button>
+            <button class="reset-timer" id="timerReset" type="button" aria-label="Timer zurücksetzen">↺</button>
+          </div>
+        </div>
+
+        <div class="timer-settings">
+          <div class="timer-setting">
+            <label for="focusMinutes">Fokus</label>
+            <input id="focusMinutes" type="number" min="1" max="180" step="1" inputmode="numeric">
+          </div>
+          <div class="timer-setting">
+            <label for="shortMinutes">Kurz</label>
+            <input id="shortMinutes" type="number" min="1" max="60" step="1" inputmode="numeric">
+          </div>
+          <div class="timer-setting">
+            <label for="longMinutes">Lang</label>
+            <input id="longMinutes" type="number" min="1" max="90" step="1" inputmode="numeric">
+          </div>
+        </div>
+      </article>
+
       <article class="panel today-panel">
         <div class="date-line" id="todayDate"></div>
 
@@ -481,14 +774,14 @@
           <div class="bar" aria-hidden="true"><span id="progressBar"></span></div>
         </div>
 
-        <div class="actions">
+        <div class="todo-actions">
           <button class="add" id="addBtn" type="button" aria-label="Erledigtes To-do hinzufügen">+</button>
           <button class="undo" id="undoBtn" type="button" aria-label="Letzten Klick zurücknehmen">↶</button>
         </div>
 
         <div class="status" id="statusText">Heute geht noch was.</div>
 
-        <div class="stats" aria-label="Monatswerte">
+        <div class="stat-row" aria-label="Profil-Werte">
           <div class="stat">
             <span>Diesen Monat</span>
             <strong id="monthTotal">0</strong>
@@ -500,6 +793,21 @@
           <div class="stat">
             <span>Bester Tag</span>
             <strong id="bestDay">0</strong>
+          </div>
+        </div>
+
+        <div class="report" aria-label="Fokus-Report">
+          <div class="report-item">
+            <span>Heute Fokus</span>
+            <strong id="focusToday">0m</strong>
+          </div>
+          <div class="report-item">
+            <span>Fokus-Sessions</span>
+            <strong id="sessionCount">0</strong>
+          </div>
+          <div class="report-item">
+            <span>Streak</span>
+            <strong id="streakCount">0</strong>
           </div>
         </div>
       </article>
@@ -526,7 +834,7 @@
         <div class="calendar" id="calendar"></div>
 
         <div class="tools">
-          <span class="db-note" id="dbNote">Lokale Datenbank bereit.</span>
+          <span id="dbNote">Lokale Profil-Datenbank bereit.</span>
           <div class="tools-actions">
             <button class="secondary" id="todayBtn" type="button">Heute</button>
             <button class="secondary" id="exportBtn" type="button">Export</button>
@@ -537,14 +845,73 @@
     </section>
   </main>
 
+  <div class="modal-backdrop" id="profileModal" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <form class="modal" id="profileForm">
+      <div class="modal-head">
+        <h2 id="profileTitle">Profil bearbeiten</h2>
+        <button class="icon-btn" id="closeProfile" type="button" aria-label="Profilfenster schließen">×</button>
+      </div>
+
+      <div class="modal-grid">
+        <div class="field full">
+          <label for="profileName">Name</label>
+          <input id="profileName" type="text" maxlength="40" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="modalTarget">To-do Ziel</label>
+          <input id="modalTarget" type="number" min="1" max="999" step="1" required>
+        </div>
+        <div class="field">
+          <label for="modalFocus">Pomodoro</label>
+          <input id="modalFocus" type="number" min="1" max="180" step="1" required>
+        </div>
+        <div class="field">
+          <label for="modalShort">Short Break</label>
+          <input id="modalShort" type="number" min="1" max="60" step="1" required>
+        </div>
+        <div class="field">
+          <label for="modalLong">Long Break</label>
+          <input id="modalLong" type="number" min="1" max="90" step="1" required>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="secondary" id="newProfile" type="button">Neu</button>
+        <button class="secondary" id="deleteProfile" type="button">Löschen</button>
+        <button class="save" type="submit">Speichern</button>
+      </div>
+    </form>
+  </div>
+
   <script>
-    const DB_NAME = "todoCounterDB";
-    const DB_VERSION = 1;
-    const STORE_NAME = "dailyCounts";
-    const SETTINGS_KEY = "todoCounterSettings";
+    const DB_NAME = "focusTrackerDB";
+    const OLD_DB_NAME = "todoCounterDB";
+    const DB_VERSION = 2;
+    const PROFILE_STORE = "profiles";
+    const COUNT_STORE = "profileCounts";
+    const SESSION_STORE = "focusSessions";
+    const LEGACY_STORE = "dailyCounts";
+    const SELECTED_PROFILE_KEY = "focusTracker:selectedProfile";
+
+    const defaults = {
+      target: 30,
+      focusMinutes: 25,
+      shortMinutes: 5,
+      longMinutes: 15,
+    };
 
     const els = {
+      profileSelect: document.getElementById("profileSelect"),
+      profileBtn: document.getElementById("profileBtn"),
       targetInput: document.getElementById("targetInput"),
+      timerShell: document.getElementById("timerShell"),
+      timerText: document.getElementById("timerText"),
+      timerToggle: document.getElementById("timerToggle"),
+      timerReset: document.getElementById("timerReset"),
+      timerTabs: Array.from(document.querySelectorAll(".timer-tab")),
+      focusMinutes: document.getElementById("focusMinutes"),
+      shortMinutes: document.getElementById("shortMinutes"),
+      longMinutes: document.getElementById("longMinutes"),
       todayDate: document.getElementById("todayDate"),
       todayCount: document.getElementById("todayCount"),
       progressText: document.getElementById("progressText"),
@@ -556,6 +923,9 @@
       monthTotal: document.getElementById("monthTotal"),
       goalDays: document.getElementById("goalDays"),
       bestDay: document.getElementById("bestDay"),
+      focusToday: document.getElementById("focusToday"),
+      sessionCount: document.getElementById("sessionCount"),
+      streakCount: document.getElementById("streakCount"),
       monthTitle: document.getElementById("monthTitle"),
       calendar: document.getElementById("calendar"),
       prevMonth: document.getElementById("prevMonth"),
@@ -564,15 +934,34 @@
       exportBtn: document.getElementById("exportBtn"),
       clearBtn: document.getElementById("clearBtn"),
       dbNote: document.getElementById("dbNote"),
+      profileModal: document.getElementById("profileModal"),
+      profileForm: document.getElementById("profileForm"),
+      closeProfile: document.getElementById("closeProfile"),
+      newProfile: document.getElementById("newProfile"),
+      deleteProfile: document.getElementById("deleteProfile"),
+      profileName: document.getElementById("profileName"),
+      modalTarget: document.getElementById("modalTarget"),
+      modalFocus: document.getElementById("modalFocus"),
+      modalShort: document.getElementById("modalShort"),
+      modalLong: document.getElementById("modalLong"),
     };
 
     let db = null;
-    let records = {};
-    let target = 30;
-    let visibleMonth = new Date();
     let dbMode = "indexeddb";
+    let profiles = [];
+    let counts = {};
+    let sessions = [];
+    let selectedProfileId = "";
+    let visibleMonth = new Date();
+    let timerMode = "focus";
+    let timerRunning = false;
+    let timerRemaining = defaults.focusMinutes * 60;
+    let timerStartedAt = null;
+    let timerInterval = null;
+    let timerDirty = false;
 
     const pad = (value) => String(value).padStart(2, "0");
+    const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
     function dateKey(date = new Date()) {
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -599,18 +988,18 @@
       }).format(date);
     }
 
-    function loadSettings() {
-      try {
-        const settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-        target = Math.max(1, Number(settings.target) || 30);
-      } catch {
-        target = 30;
-      }
-      els.targetInput.value = target;
+    function currentProfile() {
+      return profiles.find((profile) => profile.id === selectedProfileId) || profiles[0];
     }
 
-    function saveSettings() {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({ target }));
+    function modeMinutes(profile, mode = timerMode) {
+      if (mode === "short") return profile.shortMinutes;
+      if (mode === "long") return profile.longMinutes;
+      return profile.focusMinutes;
+    }
+
+    function countId(profileId, day) {
+      return `${profileId}:${day}`;
     }
 
     function openDatabase() {
@@ -625,8 +1014,18 @@
 
         request.onupgradeneeded = () => {
           const database = request.result;
-          if (!database.objectStoreNames.contains(STORE_NAME)) {
-            database.createObjectStore(STORE_NAME, { keyPath: "date" });
+          if (!database.objectStoreNames.contains(PROFILE_STORE)) {
+            database.createObjectStore(PROFILE_STORE, { keyPath: "id" });
+          }
+          if (!database.objectStoreNames.contains(COUNT_STORE)) {
+            const store = database.createObjectStore(COUNT_STORE, { keyPath: "id" });
+            store.createIndex("profileId", "profileId", { unique: false });
+            store.createIndex("date", "date", { unique: false });
+          }
+          if (!database.objectStoreNames.contains(SESSION_STORE)) {
+            const store = database.createObjectStore(SESSION_STORE, { keyPath: "id" });
+            store.createIndex("profileId", "profileId", { unique: false });
+            store.createIndex("date", "date", { unique: false });
           }
         };
 
@@ -638,86 +1037,193 @@
       });
     }
 
-    function storageKey(date) {
-      return `todoCounter:${date}`;
+    function txStore(storeName, mode) {
+      return db.transaction(storeName, mode).objectStore(storeName);
     }
 
-    function getAllRecords() {
+    function getAll(storeName) {
       if (dbMode === "localstorage" || !db) {
-        const found = {};
-        Object.keys(localStorage).forEach((key) => {
-          if (key.startsWith("todoCounter:")) {
-            const date = key.replace("todoCounter:", "");
-            found[date] = {
-              date,
-              count: Number(localStorage.getItem(key)) || 0,
-              updatedAt: new Date().toISOString(),
-            };
-          }
-        });
-        return Promise.resolve(found);
+        const raw = localStorage.getItem(`focusTracker:${storeName}`);
+        return Promise.resolve(raw ? JSON.parse(raw) : []);
       }
 
       return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, "readonly");
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.getAll();
-        request.onsuccess = () => {
-          const found = {};
-          request.result.forEach((row) => {
-            found[row.date] = row;
-          });
-          resolve(found);
+        const request = txStore(storeName, "readonly").getAll();
+        request.onsuccess = () => resolve(request.result || []);
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function putRecord(storeName, record) {
+      if (dbMode === "localstorage" || !db) {
+        const key = `focusTracker:${storeName}`;
+        const rows = JSON.parse(localStorage.getItem(key) || "[]");
+        const nextRows = rows.filter((row) => row.id !== record.id).concat(record);
+        localStorage.setItem(key, JSON.stringify(nextRows));
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve, reject) => {
+        const request = txStore(storeName, "readwrite").put(record);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function deleteRecord(storeName, id) {
+      if (dbMode === "localstorage" || !db) {
+        const key = `focusTracker:${storeName}`;
+        const rows = JSON.parse(localStorage.getItem(key) || "[]").filter((row) => row.id !== id);
+        localStorage.setItem(key, JSON.stringify(rows));
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve, reject) => {
+        const request = txStore(storeName, "readwrite").delete(id);
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    function clearStore(storeName) {
+      if (dbMode === "localstorage" || !db) {
+        localStorage.setItem(`focusTracker:${storeName}`, "[]");
+        return Promise.resolve();
+      }
+
+      return new Promise((resolve, reject) => {
+        const request = txStore(storeName, "readwrite").clear();
+        request.onsuccess = () => resolve();
+        request.onerror = () => reject(request.error);
+      });
+    }
+
+    async function loadState() {
+      profiles = await getAll(PROFILE_STORE);
+      const countRows = await getAll(COUNT_STORE);
+      sessions = await getAll(SESSION_STORE);
+      counts = {};
+      countRows.forEach((row) => {
+        counts[row.id] = row;
+      });
+
+      if (!profiles.length) {
+        const profile = {
+          id: "noah",
+          name: "Noah",
+          ...defaults,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
         };
-        request.onerror = () => reject(request.error);
+        profiles = [profile];
+        await putRecord(PROFILE_STORE, profile);
+        await migrateLegacyCounts(profile.id);
+      }
+
+      const savedProfile = localStorage.getItem(SELECTED_PROFILE_KEY);
+      selectedProfileId = profiles.some((profile) => profile.id === savedProfile) ? savedProfile : profiles[0].id;
+      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+    }
+
+    async function migrateLegacyCounts(profileId) {
+      const legacyRows = await readOldTodoCounterRows();
+      for (const row of legacyRows) {
+        if (!row.date || !Number.isFinite(Number(row.count))) continue;
+        const record = {
+          id: countId(profileId, row.date),
+          profileId,
+          date: row.date,
+          count: Number(row.count) || 0,
+          updatedAt: row.updatedAt || new Date().toISOString(),
+        };
+        counts[record.id] = record;
+        await putRecord(COUNT_STORE, record);
+      }
+    }
+
+    function readOldTodoCounterRows() {
+      if (dbMode === "localstorage" || !("indexedDB" in window)) return Promise.resolve([]);
+
+      return new Promise((resolve) => {
+        const request = indexedDB.open(OLD_DB_NAME);
+        request.onerror = () => resolve([]);
+        request.onsuccess = () => {
+          const oldDb = request.result;
+          if (!oldDb.objectStoreNames.contains(LEGACY_STORE)) {
+            oldDb.close();
+            resolve([]);
+            return;
+          }
+
+          const transaction = oldDb.transaction(LEGACY_STORE, "readonly");
+          const store = transaction.objectStore(LEGACY_STORE);
+          const getAllRequest = store.getAll();
+          getAllRequest.onsuccess = () => {
+            oldDb.close();
+            resolve(getAllRequest.result || []);
+          };
+          getAllRequest.onerror = () => {
+            oldDb.close();
+            resolve([]);
+          };
+        };
       });
     }
 
-    function saveRecord(record) {
-      records[record.date] = record;
-
-      if (dbMode === "localstorage" || !db) {
-        localStorage.setItem(storageKey(record.date), String(record.count));
-        return Promise.resolve();
-      }
-
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, "readwrite");
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.put(record);
-        request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error);
-      });
-    }
-
-    function clearRecords() {
-      records = {};
-
-      if (dbMode === "localstorage" || !db) {
-        Object.keys(localStorage).forEach((key) => {
-          if (key.startsWith("todoCounter:")) localStorage.removeItem(key);
-        });
-        return Promise.resolve();
-      }
-
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE_NAME, "readwrite");
-        const store = transaction.objectStore(STORE_NAME);
-        const request = store.clear();
-        request.onsuccess = () => resolve();
-        request.onerror = () => reject(request.error);
-      });
+    async function saveProfile(profile) {
+      profile.updatedAt = new Date().toISOString();
+      profiles = profiles.filter((row) => row.id !== profile.id).concat(profile);
+      profiles.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      await putRecord(PROFILE_STORE, profile);
+      selectedProfileId = profile.id;
+      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      resetTimerForMode(timerMode);
+      render();
     }
 
     async function setTodayCount(nextCount) {
+      const profile = currentProfile();
       const today = dateKey();
-      const count = Math.max(0, nextCount);
-      await saveRecord({
+      const record = {
+        id: countId(profile.id, today),
+        profileId: profile.id,
         date: today,
-        count,
+        count: Math.max(0, nextCount),
         updatedAt: new Date().toISOString(),
-      });
+      };
+      counts[record.id] = record;
+      await putRecord(COUNT_STORE, record);
       render();
+    }
+
+    async function saveSession(mode, minutes) {
+      const profile = currentProfile();
+      const session = {
+        id: `${profile.id}:${Date.now()}`,
+        profileId: profile.id,
+        date: dateKey(),
+        mode,
+        minutes,
+        completedAt: new Date().toISOString(),
+      };
+      sessions.push(session);
+      await putRecord(SESSION_STORE, session);
+      render();
+    }
+
+    function profileCounts() {
+      const profile = currentProfile();
+      return Object.values(counts).filter((row) => row.profileId === profile.id);
+    }
+
+    function profileSessions() {
+      const profile = currentProfile();
+      return sessions.filter((row) => row.profileId === profile.id);
+    }
+
+    function todayCount() {
+      const profile = currentProfile();
+      return counts[countId(profile.id, dateKey())]?.count || 0;
     }
 
     function monthKeys(date) {
@@ -737,33 +1243,88 @@
     }
 
     function currentMonthRecords() {
+      const profile = currentProfile();
       const prefix = `${visibleMonth.getFullYear()}-${pad(visibleMonth.getMonth() + 1)}-`;
-      return Object.values(records).filter((row) => row.date.startsWith(prefix));
+      return Object.values(counts).filter((row) => row.profileId === profile.id && row.date.startsWith(prefix));
+    }
+
+    function completedDaysSet() {
+      const profile = currentProfile();
+      const days = new Set();
+      Object.values(counts).forEach((row) => {
+        if (row.profileId === profile.id && row.count > 0) days.add(row.date);
+      });
+      sessions.forEach((row) => {
+        if (row.profileId === profile.id && row.mode === "focus" && row.minutes > 0) days.add(row.date);
+      });
+      return days;
+    }
+
+    function streak() {
+      const days = completedDaysSet();
+      let cursor = new Date();
+      let total = 0;
+      while (days.has(dateKey(cursor))) {
+        total += 1;
+        cursor.setDate(cursor.getDate() - 1);
+      }
+      return total;
+    }
+
+    function renderProfiles() {
+      els.profileSelect.innerHTML = "";
+      profiles.forEach((profile) => {
+        const option = document.createElement("option");
+        option.value = profile.id;
+        option.textContent = profile.name;
+        option.selected = profile.id === selectedProfileId;
+        els.profileSelect.appendChild(option);
+      });
     }
 
     function renderToday() {
-      const today = dateKey();
-      const count = records[today]?.count || 0;
-      const remaining = Math.max(target - count, 0);
-      const percent = Math.min((count / target) * 100, 100);
+      const profile = currentProfile();
+      const count = todayCount();
+      const remaining = Math.max(profile.target - count, 0);
+      const percent = Math.min((count / profile.target) * 100, 100);
 
-      els.todayDate.textContent = formatDate(today);
+      els.todayDate.textContent = formatDate(dateKey());
+      els.targetInput.value = profile.target;
       els.todayCount.textContent = count;
-      els.progressText.textContent = `${count} von ${target}`;
+      els.progressText.textContent = `${count} von ${profile.target}`;
       els.remainingText.textContent = remaining === 0 ? "Ziel erreicht" : `Noch ${remaining}`;
       els.progressBar.style.width = `${percent}%`;
       els.undoBtn.disabled = count === 0;
 
       if (remaining === 0) {
-        els.statusText.textContent = count === target ? "Sauber. Tagesziel erreicht." : `${count - target} über Ziel. Stark.`;
+        els.statusText.textContent = count === profile.target ? "Sauber. Tagesziel erreicht." : `${count - profile.target} über Ziel. Stark.`;
         els.statusText.classList.add("done");
       } else {
-        els.statusText.textContent = `Noch ${remaining} bis ${target}.`;
+        els.statusText.textContent = `Noch ${remaining} bis ${profile.target}.`;
         els.statusText.classList.remove("done");
       }
     }
 
+    function renderTimer() {
+      const profile = currentProfile();
+      const minutes = Math.floor(timerRemaining / 60);
+      const seconds = timerRemaining % 60;
+      els.timerText.textContent = `${pad(minutes)}:${pad(seconds)}`;
+      els.timerToggle.textContent = timerRunning ? "PAUSE" : "START";
+      els.focusMinutes.value = profile.focusMinutes;
+      els.shortMinutes.value = profile.shortMinutes;
+      els.longMinutes.value = profile.longMinutes;
+
+      els.timerShell.classList.toggle("break", timerMode === "short");
+      els.timerShell.classList.toggle("long", timerMode === "long");
+      els.timerTabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.mode === timerMode));
+
+      const label = timerMode === "focus" ? "Fokus" : "Pause";
+      document.title = `${els.timerText.textContent} - ${label}`;
+    }
+
     function renderCalendar() {
+      const profile = currentProfile();
       const today = dateKey();
       const activeMonth = visibleMonth.getMonth();
       els.monthTitle.textContent = monthLabel(visibleMonth);
@@ -771,15 +1332,15 @@
 
       monthKeys(visibleMonth).forEach((key) => {
         const date = dateFromKey(key);
-        const count = records[key]?.count || 0;
-        const progress = Math.min((count / target) * 100, 100);
+        const count = counts[countId(profile.id, key)]?.count || 0;
+        const progress = Math.min((count / profile.target) * 100, 100);
         const day = document.createElement("div");
         day.className = "day";
 
         if (date.getMonth() !== activeMonth) day.classList.add("muted");
         if (key === today) day.classList.add("today");
-        if (count >= target) day.classList.add("done");
-        if (count > 0 && count < target) day.classList.add("warn");
+        if (count >= profile.target) day.classList.add("done");
+        if (count > 0 && count < profile.target) day.classList.add("warn");
 
         day.innerHTML = `
           <div class="day-number">${date.getDate()}</div>
@@ -792,53 +1353,226 @@
     }
 
     function renderStats() {
+      const profile = currentProfile();
       const rows = currentMonthRecords();
       const total = rows.reduce((sum, row) => sum + row.count, 0);
-      const goalDays = rows.filter((row) => row.count >= target).length;
+      const goalDays = rows.filter((row) => row.count >= profile.target).length;
       const best = rows.reduce((max, row) => Math.max(max, row.count), 0);
+      const today = dateKey();
+      const focusSessions = profileSessions().filter((row) => row.mode === "focus");
+      const todayMinutes = focusSessions
+        .filter((row) => row.date === today)
+        .reduce((sum, row) => sum + row.minutes, 0);
 
       els.monthTotal.textContent = total;
       els.goalDays.textContent = goalDays;
       els.bestDay.textContent = best;
+      els.focusToday.textContent = todayMinutes >= 60 ? `${Math.floor(todayMinutes / 60)}h ${todayMinutes % 60}m` : `${todayMinutes}m`;
+      els.sessionCount.textContent = focusSessions.length;
+      els.streakCount.textContent = streak();
     }
 
     function render() {
+      renderProfiles();
       renderToday();
+      renderTimer();
       renderCalendar();
       renderStats();
-      els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Datenbank bereit." : "Lokale Speicherung bereit.";
+      els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Profil-Datenbank bereit." : "Lokale Profil-Speicherung bereit.";
+    }
+
+    function resetTimerForMode(mode) {
+      timerRunning = false;
+      timerStartedAt = null;
+      timerDirty = false;
+      clearInterval(timerInterval);
+      const profile = currentProfile();
+      timerRemaining = modeMinutes(profile, mode) * 60;
+      renderTimer();
+    }
+
+    function setTimerMode(mode) {
+      timerMode = mode;
+      resetTimerForMode(mode);
+      render();
+    }
+
+    async function finishTimer() {
+      const profile = currentProfile();
+      const completedMode = timerMode;
+      const minutes = modeMinutes(profile, completedMode);
+      resetTimerForMode(completedMode);
+
+      if (completedMode === "focus") {
+        await saveSession("focus", minutes);
+        const shouldAddTodo = window.confirm("Fokusphase fertig. Einen erledigten To-do mitzählen?");
+        if (shouldAddTodo) await setTodayCount(todayCount() + 1);
+        setTimerMode("short");
+      } else {
+        await saveSession(completedMode, minutes);
+        setTimerMode("focus");
+      }
+    }
+
+    function tick() {
+      if (!timerRunning || !timerStartedAt) return;
+      const elapsed = Math.floor((Date.now() - timerStartedAt) / 1000);
+      const nextRemaining = Math.max(timerRemaining - elapsed, 0);
+      if (elapsed > 0) {
+        timerRemaining = nextRemaining;
+        timerStartedAt = Date.now();
+        timerDirty = true;
+        renderTimer();
+      }
+      if (timerRemaining === 0) finishTimer();
+    }
+
+    function toggleTimer() {
+      if (timerRunning) {
+        timerRunning = false;
+        timerStartedAt = null;
+        clearInterval(timerInterval);
+        renderTimer();
+        return;
+      }
+
+      timerRunning = true;
+      timerStartedAt = Date.now();
+      timerInterval = setInterval(tick, 500);
+      renderTimer();
+    }
+
+    async function updateCurrentProfile(changes) {
+      const profile = { ...currentProfile(), ...changes };
+      await saveProfile(profile);
+    }
+
+    function openProfileModal(blank = false) {
+      const profile = blank ? {
+        id: "",
+        name: "",
+        ...defaults,
+      } : currentProfile();
+
+      els.profileName.value = profile.name;
+      els.modalTarget.value = profile.target;
+      els.modalFocus.value = profile.focusMinutes;
+      els.modalShort.value = profile.shortMinutes;
+      els.modalLong.value = profile.longMinutes;
+      els.profileForm.dataset.blank = blank ? "1" : "0";
+      els.deleteProfile.disabled = profiles.length <= 1 || blank;
+      els.profileModal.classList.add("open");
+      els.profileName.focus();
+    }
+
+    function closeProfileModal() {
+      els.profileModal.classList.remove("open");
+    }
+
+    async function deleteCurrentProfile() {
+      if (profiles.length <= 1) return;
+      const profile = currentProfile();
+      const ok = window.confirm(`Profil "${profile.name}" und seine lokalen Daten löschen?`);
+      if (!ok) return;
+
+      profiles = profiles.filter((row) => row.id !== profile.id);
+      const profileCountIds = Object.values(counts).filter((row) => row.profileId === profile.id).map((row) => row.id);
+      const profileSessionIds = sessions.filter((row) => row.profileId === profile.id).map((row) => row.id);
+
+      await deleteRecord(PROFILE_STORE, profile.id);
+      for (const id of profileCountIds) {
+        delete counts[id];
+        await deleteRecord(COUNT_STORE, id);
+      }
+      for (const id of profileSessionIds) {
+        sessions = sessions.filter((row) => row.id !== id);
+        await deleteRecord(SESSION_STORE, id);
+      }
+
+      selectedProfileId = profiles[0].id;
+      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      resetTimerForMode("focus");
+      closeProfileModal();
+      render();
     }
 
     function exportData() {
+      const profile = currentProfile();
       const payload = {
         exportedAt: new Date().toISOString(),
-        target,
-        days: Object.values(records).sort((a, b) => a.date.localeCompare(b.date)),
+        profile,
+        days: profileCounts().sort((a, b) => a.date.localeCompare(b.date)),
+        sessions: profileSessions().sort((a, b) => a.completedAt.localeCompare(b.completedAt)),
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = `todo-tracker-${dateKey()}.json`;
+      link.download = `focus-tracker-${profile.name.toLowerCase().replace(/[^a-z0-9]+/gi, "-")}-${dateKey()}.json`;
       link.click();
       URL.revokeObjectURL(link.href);
     }
 
-    els.addBtn.addEventListener("click", () => {
-      const today = dateKey();
-      setTodayCount((records[today]?.count || 0) + 1);
-    });
-
-    els.undoBtn.addEventListener("click", () => {
-      const today = dateKey();
-      setTodayCount((records[today]?.count || 0) - 1);
-    });
-
-    els.targetInput.addEventListener("change", () => {
-      target = Math.max(1, Number(els.targetInput.value) || 30);
-      els.targetInput.value = target;
-      saveSettings();
+    els.profileSelect.addEventListener("change", () => {
+      selectedProfileId = els.profileSelect.value;
+      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      resetTimerForMode("focus");
       render();
     });
+
+    els.profileBtn.addEventListener("click", () => openProfileModal(false));
+    els.newProfile.addEventListener("click", () => openProfileModal(true));
+    els.closeProfile.addEventListener("click", closeProfileModal);
+    els.profileModal.addEventListener("click", (event) => {
+      if (event.target === els.profileModal) closeProfileModal();
+    });
+
+    els.profileForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const blank = els.profileForm.dataset.blank === "1";
+      const profile = blank ? {
+        id: uid(),
+        createdAt: new Date().toISOString(),
+      } : { ...currentProfile() };
+
+      profile.name = els.profileName.value.trim() || "Profil";
+      profile.target = Math.max(1, Number(els.modalTarget.value) || defaults.target);
+      profile.focusMinutes = Math.max(1, Number(els.modalFocus.value) || defaults.focusMinutes);
+      profile.shortMinutes = Math.max(1, Number(els.modalShort.value) || defaults.shortMinutes);
+      profile.longMinutes = Math.max(1, Number(els.modalLong.value) || defaults.longMinutes);
+
+      await saveProfile(profile);
+      closeProfileModal();
+    });
+
+    els.deleteProfile.addEventListener("click", deleteCurrentProfile);
+
+    els.addBtn.addEventListener("click", () => setTodayCount(todayCount() + 1));
+    els.undoBtn.addEventListener("click", () => setTodayCount(todayCount() - 1));
+
+    els.targetInput.addEventListener("change", () => {
+      const value = Math.max(1, Number(els.targetInput.value) || defaults.target);
+      updateCurrentProfile({ target: value });
+    });
+
+    [els.focusMinutes, els.shortMinutes, els.longMinutes].forEach((input) => {
+      input.addEventListener("change", async () => {
+        const profile = currentProfile();
+        const changes = {
+          focusMinutes: Math.max(1, Number(els.focusMinutes.value) || profile.focusMinutes),
+          shortMinutes: Math.max(1, Number(els.shortMinutes.value) || profile.shortMinutes),
+          longMinutes: Math.max(1, Number(els.longMinutes.value) || profile.longMinutes),
+        };
+        await updateCurrentProfile(changes);
+        if (!timerDirty) resetTimerForMode(timerMode);
+      });
+    });
+
+    els.timerTabs.forEach((tab) => {
+      tab.addEventListener("click", () => setTimerMode(tab.dataset.mode));
+    });
+
+    els.timerToggle.addEventListener("click", toggleTimer);
+    els.timerReset.addEventListener("click", () => resetTimerForMode(timerMode));
 
     els.prevMonth.addEventListener("click", () => {
       visibleMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1);
@@ -858,16 +1592,26 @@
     els.exportBtn.addEventListener("click", exportData);
 
     els.clearBtn.addEventListener("click", async () => {
-      const ok = window.confirm("Alle lokal gespeicherten To-do-Zahlen löschen?");
+      const profile = currentProfile();
+      const ok = window.confirm(`Alle lokalen Daten von "${profile.name}" löschen?`);
       if (!ok) return;
-      await clearRecords();
+      const countIds = profileCounts().map((row) => row.id);
+      const sessionIds = profileSessions().map((row) => row.id);
+      for (const id of countIds) {
+        delete counts[id];
+        await deleteRecord(COUNT_STORE, id);
+      }
+      for (const id of sessionIds) {
+        sessions = sessions.filter((row) => row.id !== id);
+        await deleteRecord(SESSION_STORE, id);
+      }
       render();
     });
 
     async function boot() {
-      loadSettings();
       db = await openDatabase();
-      records = await getAllRecords();
+      await loadState();
+      resetTimerForMode("focus");
       render();
     }
 
