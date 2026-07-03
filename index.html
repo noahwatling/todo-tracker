@@ -543,6 +543,162 @@
       letter-spacing: 0;
     }
 
+    .insights-panel {
+      grid-column: 1 / -1;
+      padding: 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    .insights-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .insights-title {
+      margin: 0;
+      font-size: 24px;
+      letter-spacing: 0;
+    }
+
+    .insight-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      width: min(320px, 100%);
+      background: #f1ece2;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 5px;
+    }
+
+    .insight-tab {
+      min-height: 35px;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 900;
+    }
+
+    .insight-tab.active {
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(37, 32, 25, 0.08);
+    }
+
+    .insight-grid {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.82fr) minmax(320px, 1.18fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .insight-kpis {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .insight-kpi {
+      min-height: 88px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      padding: 12px;
+      display: grid;
+      gap: 7px;
+      align-content: start;
+    }
+
+    .insight-kpi span {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .insight-kpi strong {
+      font-size: 28px;
+      letter-spacing: 0;
+      line-height: 1;
+    }
+
+    .trend-list,
+    .session-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .trend-row {
+      display: grid;
+      grid-template-columns: 96px minmax(100px, 1fr) 74px 68px;
+      gap: 10px;
+      align-items: center;
+      min-height: 38px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .trend-label {
+      color: var(--ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .trend-track {
+      height: 13px;
+      border-radius: 999px;
+      background: #ebe4d7;
+      overflow: hidden;
+      border: 1px solid #ddd5c8;
+    }
+
+    .trend-track span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--red), var(--amber));
+    }
+
+    .sessions-box {
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+    }
+
+    .session-row {
+      display: grid;
+      grid-template-columns: 1fr 74px 78px 72px;
+      gap: 10px;
+      align-items: center;
+      min-height: 38px;
+      border-bottom: 1px solid #ede7dc;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 780;
+    }
+
+    .session-row:last-child {
+      border-bottom: 0;
+    }
+
+    .session-row strong {
+      color: var(--ink);
+      font-size: 14px;
+      letter-spacing: 0;
+    }
+
+    .empty-state {
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 750;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -633,8 +789,13 @@
         grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
       }
 
-      .month-panel {
+      .month-panel,
+      .insights-panel {
         grid-column: 1 / -1;
+      }
+
+      .insight-grid {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -665,14 +826,41 @@
       .month-panel {
         grid-column: auto;
       }
+
+      .insights-head {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .insight-tabs {
+        width: 100%;
+      }
+
+      .insights-panel {
+        grid-column: auto;
+      }
     }
 
     @media (max-width: 560px) {
       .timer-settings,
       .stat-row,
       .report,
+      .insight-kpis,
       .modal-grid {
         grid-template-columns: 1fr;
+      }
+
+      .trend-row {
+        grid-template-columns: 68px minmax(70px, 1fr) 56px 44px;
+        gap: 7px;
+      }
+
+      .session-row {
+        grid-template-columns: 1fr 52px 58px;
+      }
+
+      .session-row span:nth-child(3) {
+        display: none;
       }
 
       .weekdays,
@@ -842,6 +1030,44 @@
           </div>
         </div>
       </article>
+
+      <article class="panel insights-panel">
+        <div class="insights-head">
+          <h2 class="insights-title">Fokus-Report</h2>
+          <div class="insight-tabs" role="tablist" aria-label="Fokus Zeitraum">
+            <button class="insight-tab" type="button" data-range="day">Tag</button>
+            <button class="insight-tab active" type="button" data-range="week">Woche</button>
+            <button class="insight-tab" type="button" data-range="month">Monat</button>
+          </div>
+        </div>
+
+        <div class="insight-grid">
+          <div class="insight-kpis" aria-label="Fokus Kennzahlen">
+            <div class="insight-kpi">
+              <span>Fokuszeit</span>
+              <strong id="reportMinutes">0m</strong>
+            </div>
+            <div class="insight-kpi">
+              <span>Deep-Work-Sessions</span>
+              <strong id="reportSessions">0</strong>
+            </div>
+            <div class="insight-kpi">
+              <span>To-dos</span>
+              <strong id="reportTodos">0</strong>
+            </div>
+            <div class="insight-kpi">
+              <span>Bester Fokus-Tag</span>
+              <strong id="reportBest">0m</strong>
+            </div>
+          </div>
+
+          <div class="trend-list" id="trendList" aria-label="Fokus Verlauf"></div>
+        </div>
+
+        <div class="sessions-box">
+          <div class="session-list" id="sessionList" aria-label="Letzte Fokus-Sessions"></div>
+        </div>
+      </article>
     </section>
   </main>
 
@@ -926,6 +1152,13 @@
       focusToday: document.getElementById("focusToday"),
       sessionCount: document.getElementById("sessionCount"),
       streakCount: document.getElementById("streakCount"),
+      insightTabs: Array.from(document.querySelectorAll(".insight-tab")),
+      reportMinutes: document.getElementById("reportMinutes"),
+      reportSessions: document.getElementById("reportSessions"),
+      reportTodos: document.getElementById("reportTodos"),
+      reportBest: document.getElementById("reportBest"),
+      trendList: document.getElementById("trendList"),
+      sessionList: document.getElementById("sessionList"),
       monthTitle: document.getElementById("monthTitle"),
       calendar: document.getElementById("calendar"),
       prevMonth: document.getElementById("prevMonth"),
@@ -959,6 +1192,7 @@
     let timerStartedAt = null;
     let timerInterval = null;
     let timerDirty = false;
+    let reportRange = "week";
 
     const pad = (value) => String(value).padStart(2, "0");
     const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -986,6 +1220,47 @@
         month: "long",
         year: "numeric",
       }).format(date);
+    }
+
+    function shortDayLabel(key) {
+      return new Intl.DateTimeFormat("de-DE", {
+        weekday: "short",
+        day: "2-digit",
+        month: "2-digit",
+      }).format(dateFromKey(key));
+    }
+
+    function shortDateLabel(key) {
+      return new Intl.DateTimeFormat("de-DE", {
+        day: "2-digit",
+        month: "2-digit",
+      }).format(dateFromKey(key));
+    }
+
+    function timeLabel(value) {
+      return new Intl.DateTimeFormat("de-DE", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(value));
+    }
+
+    function formatMinutes(minutes) {
+      if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+      return `${minutes}m`;
+    }
+
+    function addDays(date, amount) {
+      const next = new Date(date);
+      next.setDate(next.getDate() + amount);
+      return next;
+    }
+
+    function startOfWeek(date) {
+      const start = new Date(date);
+      const offset = (start.getDay() + 6) % 7;
+      start.setDate(start.getDate() - offset);
+      start.setHours(0, 0, 0, 0);
+      return start;
     }
 
     function currentProfile() {
@@ -1248,6 +1523,42 @@
       return Object.values(counts).filter((row) => row.profileId === profile.id && row.date.startsWith(prefix));
     }
 
+    function reportDays() {
+      if (reportRange === "day") return [dateKey()];
+
+      if (reportRange === "week") {
+        const start = startOfWeek(new Date());
+        return Array.from({ length: 7 }, (_, index) => dateKey(addDays(start, index)));
+      }
+
+      const year = visibleMonth.getFullYear();
+      const month = visibleMonth.getMonth();
+      const last = new Date(year, month + 1, 0).getDate();
+      return Array.from({ length: last }, (_, index) => dateKey(new Date(year, month, index + 1)));
+    }
+
+    function focusSessionsForDays(days) {
+      const daySet = new Set(days);
+      return profileSessions()
+        .filter((row) => row.mode === "focus" && daySet.has(row.date))
+        .sort((a, b) => b.completedAt.localeCompare(a.completedAt));
+    }
+
+    function reportRows() {
+      const profile = currentProfile();
+      const days = reportDays();
+      const focusSessions = focusSessionsForDays(days);
+      return days.map((day) => {
+        const daySessions = focusSessions.filter((row) => row.date === day);
+        return {
+          date: day,
+          todos: counts[countId(profile.id, day)]?.count || 0,
+          sessions: daySessions.length,
+          minutes: daySessions.reduce((sum, row) => sum + row.minutes, 0),
+        };
+      });
+    }
+
     function completedDaysSet() {
       const profile = currentProfile();
       const days = new Set();
@@ -1367,9 +1678,62 @@
       els.monthTotal.textContent = total;
       els.goalDays.textContent = goalDays;
       els.bestDay.textContent = best;
-      els.focusToday.textContent = todayMinutes >= 60 ? `${Math.floor(todayMinutes / 60)}h ${todayMinutes % 60}m` : `${todayMinutes}m`;
+      els.focusToday.textContent = formatMinutes(todayMinutes);
       els.sessionCount.textContent = focusSessions.length;
       els.streakCount.textContent = streak();
+    }
+
+    function renderInsights() {
+      const rows = reportRows();
+      const days = rows.map((row) => row.date);
+      const focusSessions = focusSessionsForDays(days);
+      const totalMinutes = rows.reduce((sum, row) => sum + row.minutes, 0);
+      const totalTodos = rows.reduce((sum, row) => sum + row.todos, 0);
+      const bestMinutes = rows.reduce((max, row) => Math.max(max, row.minutes), 0);
+      const maxMinutes = Math.max(bestMinutes, currentProfile().focusMinutes, 1);
+
+      els.insightTabs.forEach((tab) => tab.classList.toggle("active", tab.dataset.range === reportRange));
+      els.reportMinutes.textContent = formatMinutes(totalMinutes);
+      els.reportSessions.textContent = focusSessions.length;
+      els.reportTodos.textContent = totalTodos;
+      els.reportBest.textContent = formatMinutes(bestMinutes);
+
+      els.trendList.innerHTML = "";
+      rows.forEach((row) => {
+        const percent = Math.min((row.minutes / maxMinutes) * 100, 100);
+        const label = reportRange === "day" ? "Heute" : reportRange === "month" ? shortDateLabel(row.date) : shortDayLabel(row.date);
+        const line = document.createElement("div");
+        line.className = "trend-row";
+        line.innerHTML = `
+          <div class="trend-label">${label}</div>
+          <div class="trend-track" aria-hidden="true"><span style="width:${percent}%"></span></div>
+          <div>${formatMinutes(row.minutes)}</div>
+          <div>${row.sessions}x</div>
+        `;
+        line.setAttribute("aria-label", `${label}: ${formatMinutes(row.minutes)}, ${row.sessions} Sessions, ${row.todos} To-dos`);
+        els.trendList.appendChild(line);
+      });
+
+      els.sessionList.innerHTML = "";
+      if (!focusSessions.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "Noch keine Fokus-Sessions in diesem Zeitraum.";
+        els.sessionList.appendChild(empty);
+        return;
+      }
+
+      focusSessions.slice(0, reportRange === "month" ? 14 : 9).forEach((session) => {
+        const row = document.createElement("div");
+        row.className = "session-row";
+        row.innerHTML = `
+          <strong>${reportRange === "day" ? "Heute" : shortDayLabel(session.date)}</strong>
+          <span>${timeLabel(session.completedAt)}</span>
+          <span>${formatMinutes(session.minutes)}</span>
+          <span>Fokus</span>
+        `;
+        els.sessionList.appendChild(row);
+      });
     }
 
     function render() {
@@ -1378,6 +1742,7 @@
       renderTimer();
       renderCalendar();
       renderStats();
+      renderInsights();
       els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Profil-Datenbank bereit." : "Lokale Profil-Speicherung bereit.";
     }
 
@@ -1569,6 +1934,13 @@
 
     els.timerTabs.forEach((tab) => {
       tab.addEventListener("click", () => setTimerMode(tab.dataset.mode));
+    });
+
+    els.insightTabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        reportRange = tab.dataset.range;
+        renderInsights();
+      });
     });
 
     els.timerToggle.addEventListener("click", toggleTimer);
