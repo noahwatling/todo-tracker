@@ -91,6 +91,15 @@
       flex-wrap: wrap;
     }
 
+    .account-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 760;
+    }
+
     .control {
       display: flex;
       align-items: center;
@@ -784,6 +793,100 @@
       font-weight: 900;
     }
 
+    .auth-gate {
+      width: min(520px, calc(100% - 32px));
+      margin: 58px auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      box-shadow: var(--shadow);
+      padding: 22px;
+      display: grid;
+      gap: 18px;
+    }
+
+    .auth-gate.hidden,
+    .app.hidden {
+      display: none;
+    }
+
+    .auth-head {
+      display: grid;
+      gap: 5px;
+    }
+
+    .auth-head h1 {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1;
+      letter-spacing: 0;
+    }
+
+    .auth-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.4;
+    }
+
+    .auth-form {
+      display: grid;
+      gap: 12px;
+    }
+
+    .auth-field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .auth-field label {
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 850;
+    }
+
+    .auth-field input {
+      width: 100%;
+      min-height: 46px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 780;
+    }
+
+    .auth-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 3px;
+    }
+
+    .auth-primary {
+      min-height: 46px;
+      border-radius: 8px;
+      background: var(--teal);
+      color: white;
+      font-weight: 950;
+    }
+
+    .auth-message {
+      min-height: 42px;
+      display: none;
+      align-items: center;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--amber-soft);
+      color: #68460b;
+      font-weight: 780;
+      line-height: 1.35;
+    }
+
+    .auth-message.visible {
+      display: flex;
+    }
+
     @media (max-width: 1120px) {
       .layout {
         grid-template-columns: minmax(320px, 1fr) minmax(320px, 1fr);
@@ -812,6 +915,11 @@
 
       .profile-bar {
         justify-content: stretch;
+      }
+
+      .account-bar {
+        justify-content: space-between;
+        width: 100%;
       }
 
       .control {
@@ -889,11 +997,39 @@
       .secondary {
         flex: 1;
       }
+
+      .auth-actions {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
 <body>
-  <main class="app">
+  <section class="auth-gate" id="authGate">
+    <div class="auth-head">
+      <h1>Focus Tracker</h1>
+      <p>Melde dich mit E-Mail und Passwort an. Deine Profile, To-dos und Fokus-Sessions bleiben dann sauber in deinem Account.</p>
+    </div>
+
+    <form class="auth-form" id="authForm">
+      <div class="auth-field">
+        <label for="authEmail">E-Mail</label>
+        <input id="authEmail" type="email" autocomplete="email" required>
+      </div>
+      <div class="auth-field">
+        <label for="authPassword">Passwort</label>
+        <input id="authPassword" type="password" autocomplete="current-password" minlength="6" required>
+      </div>
+      <div class="auth-actions">
+        <button class="auth-primary" id="loginBtn" type="submit">Einloggen</button>
+        <button class="secondary" id="signupBtn" type="button">Account anlegen</button>
+      </div>
+    </form>
+
+    <div class="auth-message" id="authMessage"></div>
+  </section>
+
+  <main class="app hidden" id="appShell">
     <header class="topbar">
       <div class="brand">
         <h1>Focus Tracker</h1>
@@ -901,6 +1037,10 @@
       </div>
 
       <div class="profile-bar">
+        <div class="account-bar">
+          <span id="accountEmail"></span>
+          <button class="secondary" id="logoutBtn" type="button">Logout</button>
+        </div>
         <div class="control">
           <label for="profileSelect">Profil</label>
           <select id="profileSelect"></select>
@@ -1122,6 +1262,7 @@
     const LEGACY_STORE = "dailyCounts";
     const SELECTED_PROFILE_KEY = "focusTracker:selectedProfile";
     const CLOUD_MIGRATION_KEY = "focusTracker:cloudMigrationComplete";
+    const AUTH_SESSION_KEY = "focusTracker:authSession";
     const TABLES = {
       [PROFILE_STORE]: "focus_profiles",
       [COUNT_STORE]: "focus_counts",
@@ -1136,6 +1277,16 @@
     };
 
     const els = {
+      authGate: document.getElementById("authGate"),
+      appShell: document.getElementById("appShell"),
+      authForm: document.getElementById("authForm"),
+      authEmail: document.getElementById("authEmail"),
+      authPassword: document.getElementById("authPassword"),
+      authMessage: document.getElementById("authMessage"),
+      loginBtn: document.getElementById("loginBtn"),
+      signupBtn: document.getElementById("signupBtn"),
+      accountEmail: document.getElementById("accountEmail"),
+      logoutBtn: document.getElementById("logoutBtn"),
       profileSelect: document.getElementById("profileSelect"),
       profileBtn: document.getElementById("profileBtn"),
       targetInput: document.getElementById("targetInput"),
@@ -1202,6 +1353,8 @@
     let timerInterval = null;
     let timerDirty = false;
     let reportRange = "week";
+    let authSession = null;
+    let authUser = null;
 
     const pad = (value) => String(value).padStart(2, "0");
     const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -1286,8 +1439,21 @@
       return `${profileId}:${day}`;
     }
 
+    function selectedProfileKey() {
+      return `${SELECTED_PROFILE_KEY}:${authUser?.id || "local"}`;
+    }
+
+    function cloudMigrationKey() {
+      return `${CLOUD_MIGRATION_KEY}:${authUser?.id || "local"}`;
+    }
+
+    function defaultProfileId() {
+      return `profile-${authUser.id.slice(0, 8)}-${uid().slice(-4)}`;
+    }
+
     async function openDatabase() {
       try {
+        if (!authSession?.access_token) throw new Error("Nicht angemeldet.");
         await cloudRequest(`${TABLES[PROFILE_STORE]}?select=id&limit=1`);
         dbMode = "supabase";
         return null;
@@ -1331,9 +1497,10 @@
     }
 
     async function cloudRequest(path, options = {}) {
+      const bearer = authSession?.access_token || SUPABASE_KEY;
       const headers = {
         apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`,
+        Authorization: `Bearer ${bearer}`,
         ...options.headers,
       };
 
@@ -1356,10 +1523,109 @@
       return text ? JSON.parse(text) : null;
     }
 
+    async function authRequest(path, options = {}) {
+      const headers = {
+        apikey: SUPABASE_KEY,
+        "Content-Type": "application/json",
+        ...options.headers,
+      };
+
+      if (authSession?.access_token && !headers.Authorization) {
+        headers.Authorization = `Bearer ${authSession.access_token}`;
+      }
+
+      const response = await fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+        ...options,
+        headers,
+      });
+      const text = await response.text();
+      const data = text ? JSON.parse(text) : null;
+
+      if (!response.ok) {
+        throw new Error(data?.msg || data?.message || data?.error_description || "Auth fehlgeschlagen.");
+      }
+
+      return data;
+    }
+
+    function saveAuthSession(session) {
+      if (!session?.access_token) return;
+      const expiresAt = session.expires_at || Math.floor(Date.now() / 1000) + (session.expires_in || 3600);
+      authSession = { ...session, expires_at: expiresAt };
+      localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authSession));
+    }
+
+    function clearAuthSession() {
+      authSession = null;
+      authUser = null;
+      localStorage.removeItem(AUTH_SESSION_KEY);
+    }
+
+    function loadStoredSession() {
+      try {
+        const stored = JSON.parse(localStorage.getItem(AUTH_SESSION_KEY) || "null");
+        if (stored?.access_token) authSession = stored;
+      } catch {
+        clearAuthSession();
+      }
+    }
+
+    function parseAuthRedirect() {
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      if (!hash.has("access_token")) return;
+      saveAuthSession({
+        access_token: hash.get("access_token"),
+        refresh_token: hash.get("refresh_token"),
+        expires_in: Number(hash.get("expires_in")) || 3600,
+        token_type: hash.get("token_type") || "bearer",
+      });
+      history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
+
+    async function refreshSessionIfNeeded() {
+      if (!authSession?.refresh_token) return;
+      const expiresAt = Number(authSession.expires_at || 0);
+      const now = Math.floor(Date.now() / 1000);
+      if (expiresAt > now + 90) return;
+
+      const data = await authRequest("token?grant_type=refresh_token", {
+        method: "POST",
+        body: JSON.stringify({ refresh_token: authSession.refresh_token }),
+      });
+      saveAuthSession(data);
+    }
+
+    async function loadCurrentUser() {
+      if (!authSession?.access_token) return null;
+      await refreshSessionIfNeeded();
+      authUser = await authRequest("user", {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${authSession.access_token}`,
+        },
+      });
+      return authUser;
+    }
+
+    function setAuthMessage(message, isError = false) {
+      els.authMessage.textContent = message || "";
+      els.authMessage.classList.toggle("visible", Boolean(message));
+      els.authMessage.style.background = isError ? "var(--red-soft)" : "var(--amber-soft)";
+      els.authMessage.style.color = isError ? "#7a211e" : "#68460b";
+    }
+
+    function renderAuthState() {
+      const signedIn = Boolean(authUser?.id);
+      els.authGate.classList.toggle("hidden", signedIn);
+      els.appShell.classList.toggle("hidden", !signedIn);
+      els.accountEmail.textContent = authUser?.email || "";
+    }
+
     function toDbRecord(storeName, record) {
       if (storeName === PROFILE_STORE) {
         return {
           app_key: APP_KEY,
+          user_id: authUser.id,
           id: record.id,
           name: record.name,
           target: record.target,
@@ -1374,6 +1640,7 @@
       if (storeName === COUNT_STORE) {
         return {
           app_key: APP_KEY,
+          user_id: authUser.id,
           id: record.id,
           profile_id: record.profileId,
           date: record.date,
@@ -1384,6 +1651,7 @@
 
       return {
         app_key: APP_KEY,
+        user_id: authUser.id,
         id: record.id,
         profile_id: record.profileId,
         date: record.date,
@@ -1435,7 +1703,7 @@
       if (dbMode === "supabase") {
         const table = TABLES[storeName];
         const order = storeName === PROFILE_STORE ? "created_at.asc" : storeName === SESSION_STORE ? "completed_at.asc" : "date.asc";
-        return cloudRequest(`${table}?select=*&app_key=eq.${APP_KEY}&order=${order}`).then((rows) => rows.map((row) => fromDbRecord(storeName, row)));
+        return cloudRequest(`${table}?select=*&order=${order}`).then((rows) => rows.map((row) => fromDbRecord(storeName, row)));
       }
 
       if (dbMode === "localstorage" || !db) {
@@ -1529,7 +1797,7 @@
 
       if (!profiles.length) {
         const profile = {
-          id: "noah",
+          id: defaultProfileId(),
           name: "Noah",
           ...defaults,
           createdAt: new Date().toISOString(),
@@ -1540,13 +1808,13 @@
         await migrateLegacyCounts(profile.id);
       }
 
-      const savedProfile = localStorage.getItem(SELECTED_PROFILE_KEY);
+      const savedProfile = localStorage.getItem(selectedProfileKey());
       selectedProfileId = profiles.some((profile) => profile.id === savedProfile) ? savedProfile : profiles[0].id;
-      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      localStorage.setItem(selectedProfileKey(), selectedProfileId);
     }
 
     async function migrateBrowserDataToCloud() {
-      if (dbMode !== "supabase" || localStorage.getItem(CLOUD_MIGRATION_KEY) === "1") return;
+      if (dbMode !== "supabase" || localStorage.getItem(cloudMigrationKey()) === "1") return;
 
       const localProfiles = await readIndexedStore(DB_NAME, PROFILE_STORE);
       const localCounts = await readIndexedStore(DB_NAME, COUNT_STORE);
@@ -1559,16 +1827,21 @@
       const allProfiles = [...localProfiles, ...localStorageProfiles];
       const allCounts = [...localCounts, ...localStorageCounts];
       const allSessions = [...localSessions, ...localStorageSessions];
+      const profileIdMap = {};
 
       for (const profile of allProfiles) {
-        if (profile?.id) await putRecord(PROFILE_STORE, profile);
+        if (!profile?.id) continue;
+        const nextId = profile.id === "noah" ? selectedProfileId : profile.id;
+        profileIdMap[profile.id] = nextId;
+        if (profiles.some((existing) => existing.id === nextId)) continue;
+        await putRecord(PROFILE_STORE, { ...profile, id: nextId });
       }
 
       for (const row of legacyCounts) {
         if (!row.date || !Number.isFinite(Number(row.count))) continue;
         allCounts.push({
-          id: countId("noah", row.date),
-          profileId: "noah",
+          id: countId(selectedProfileId, row.date),
+          profileId: selectedProfileId,
           date: row.date,
           count: Number(row.count) || 0,
           updatedAt: row.updatedAt || new Date().toISOString(),
@@ -1576,14 +1849,22 @@
       }
 
       for (const count of allCounts) {
-        if (count?.id) await putRecord(COUNT_STORE, count);
+        if (!count?.id) continue;
+        const profileId = profileIdMap[count.profileId] || count.profileId;
+        await putRecord(COUNT_STORE, {
+          ...count,
+          id: countId(profileId, count.date),
+          profileId,
+        });
       }
 
       for (const session of allSessions) {
-        if (session?.id) await putRecord(SESSION_STORE, session);
+        if (!session?.id) continue;
+        const profileId = profileIdMap[session.profileId] || session.profileId;
+        await putRecord(SESSION_STORE, { ...session, profileId });
       }
 
-      localStorage.setItem(CLOUD_MIGRATION_KEY, "1");
+      localStorage.setItem(cloudMigrationKey(), "1");
 
       profiles = await getAll(PROFILE_STORE);
       const countRows = await getAll(COUNT_STORE);
@@ -1682,7 +1963,7 @@
       profiles.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       await putRecord(PROFILE_STORE, profile);
       selectedProfileId = profile.id;
-      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      localStorage.setItem(selectedProfileKey(), selectedProfileId);
       resetTimerForMode(timerMode);
       render();
     }
@@ -1975,7 +2256,7 @@
       renderStats();
       renderInsights();
       if (dbMode === "supabase") {
-        els.dbNote.textContent = "Supabase verbunden. Daten werden cloudgespeichert.";
+        els.dbNote.textContent = "Supabase verbunden. Daten speichern in deinem Account.";
       } else {
         els.dbNote.textContent = dbMode === "indexeddb" ? "Lokale Profil-Datenbank bereit." : "Lokale Profil-Speicherung bereit.";
       }
@@ -2090,7 +2371,7 @@
       }
 
       selectedProfileId = profiles[0].id;
-      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      localStorage.setItem(selectedProfileKey(), selectedProfileId);
       resetTimerForMode("focus");
       closeProfileModal();
       render();
@@ -2112,9 +2393,112 @@
       URL.revokeObjectURL(link.href);
     }
 
+    async function loadAppData() {
+      db = await openDatabase();
+      await loadState();
+      await migrateBrowserDataToCloud();
+      resetTimerForMode("focus");
+      renderAuthState();
+      render();
+    }
+
+    async function signIn(email, password) {
+      const data = await authRequest("token?grant_type=password", {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+      saveAuthSession(data);
+      await loadCurrentUser();
+      setAuthMessage("");
+      await loadAppData();
+    }
+
+    async function signUp(email, password) {
+      const redirectTo = encodeURIComponent(window.location.origin + window.location.pathname);
+      const data = await authRequest(`signup?redirect_to=${redirectTo}`, {
+        method: "POST",
+        body: JSON.stringify({ email, password }),
+      });
+
+      const session = data?.session || data;
+      if (session?.access_token) {
+        saveAuthSession(session);
+        await loadCurrentUser();
+        setAuthMessage("");
+        await loadAppData();
+        return;
+      }
+
+      setAuthMessage("Account angelegt. Bestätige kurz die E-Mail von Supabase und öffne danach den Link aus der Mail.");
+    }
+
+    async function signOut() {
+      try {
+        if (authSession?.access_token) {
+          await authRequest("logout", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${authSession.access_token}`,
+            },
+          });
+        }
+      } catch {
+        // Local signout should still work if the network request fails.
+      }
+
+      clearInterval(timerInterval);
+      clearAuthSession();
+      profiles = [];
+      counts = {};
+      sessions = [];
+      selectedProfileId = "";
+      renderAuthState();
+      setAuthMessage("Du bist ausgeloggt.");
+    }
+
+    els.authForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const email = els.authEmail.value.trim();
+      const password = els.authPassword.value;
+      els.loginBtn.disabled = true;
+      els.signupBtn.disabled = true;
+      setAuthMessage("Login läuft...");
+      try {
+        await signIn(email, password);
+      } catch (error) {
+        setAuthMessage(error.message || "Login fehlgeschlagen.", true);
+      } finally {
+        els.loginBtn.disabled = false;
+        els.signupBtn.disabled = false;
+      }
+    });
+
+    els.signupBtn.addEventListener("click", async () => {
+      const email = els.authEmail.value.trim();
+      const password = els.authPassword.value;
+      if (!email || password.length < 6) {
+        setAuthMessage("E-Mail eintragen und ein Passwort mit mindestens 6 Zeichen wählen.", true);
+        return;
+      }
+
+      els.loginBtn.disabled = true;
+      els.signupBtn.disabled = true;
+      setAuthMessage("Account wird angelegt...");
+      try {
+        await signUp(email, password);
+      } catch (error) {
+        setAuthMessage(error.message || "Registrierung fehlgeschlagen.", true);
+      } finally {
+        els.loginBtn.disabled = false;
+        els.signupBtn.disabled = false;
+      }
+    });
+
+    els.logoutBtn.addEventListener("click", signOut);
+
     els.profileSelect.addEventListener("change", () => {
       selectedProfileId = els.profileSelect.value;
-      localStorage.setItem(SELECTED_PROFILE_KEY, selectedProfileId);
+      localStorage.setItem(selectedProfileKey(), selectedProfileId);
       resetTimerForMode("focus");
       render();
     });
@@ -2216,11 +2600,24 @@
     });
 
     async function boot() {
-      db = await openDatabase();
-      await loadState();
-      await migrateBrowserDataToCloud();
-      resetTimerForMode("focus");
-      render();
+      parseAuthRedirect();
+      loadStoredSession();
+      try {
+        await loadCurrentUser();
+      } catch {
+        clearAuthSession();
+      }
+
+      renderAuthState();
+      if (!authUser?.id) return;
+
+      try {
+        await loadAppData();
+      } catch (error) {
+        setAuthMessage(error.message || "App konnte nicht geladen werden.", true);
+        clearAuthSession();
+        renderAuthState();
+      }
     }
 
     boot();
