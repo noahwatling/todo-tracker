@@ -1,0 +1,5 @@
+.git
+.vercel
+*screenshot*.png
+*.log
+.DS_Store
