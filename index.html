@@ -293,6 +293,24 @@
       min-height: 22px;
     }
 
+    .date-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .date-picker {
+      min-height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 7px 9px;
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 820;
+      max-width: 165px;
+    }
+
     .score {
       display: flex;
       align-items: flex-end;
@@ -344,6 +362,12 @@
     .todo-actions {
       display: grid;
       grid-template-columns: 1fr 54px;
+      gap: 10px;
+    }
+
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
     }
 
@@ -461,6 +485,7 @@
       display: grid;
       grid-template-rows: auto 1fr auto;
       gap: 4px;
+      cursor: pointer;
     }
 
     .day.muted {
@@ -470,6 +495,11 @@
     .day.today {
       outline: 3px solid rgba(8, 118, 110, 0.2);
       border-color: var(--teal);
+    }
+
+    .day.selected {
+      outline: 3px solid rgba(239, 171, 47, 0.42);
+      border-color: var(--amber);
     }
 
     .day.done {
@@ -927,6 +957,16 @@
         justify-content: space-between;
       }
 
+      .date-row {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .date-picker {
+        max-width: none;
+        width: 100%;
+      }
+
       .layout {
         grid-template-columns: 1fr;
       }
@@ -953,6 +993,7 @@
       .timer-settings,
       .stat-row,
       .report,
+      .quick-actions,
       .insight-kpis,
       .modal-grid {
         grid-template-columns: 1fr;
@@ -1087,7 +1128,10 @@
       </article>
 
       <article class="panel today-panel">
-        <div class="date-line" id="todayDate"></div>
+        <div class="date-row">
+          <div class="date-line" id="todayDate"></div>
+          <input class="date-picker" id="selectedDateInput" type="date" aria-label="Tracking-Datum auswählen">
+        </div>
 
         <div class="score" aria-live="polite">
           <strong id="todayCount">0</strong>
@@ -1105,6 +1149,11 @@
         <div class="todo-actions">
           <button class="add" id="addBtn" type="button" aria-label="Erledigtes To-do hinzufügen">+</button>
           <button class="undo" id="undoBtn" type="button" aria-label="Letzten Klick zurücknehmen">↶</button>
+        </div>
+
+        <div class="quick-actions">
+          <button class="secondary" id="selectedTodayBtn" type="button">Heute wählen</button>
+          <button class="secondary" id="manualSessionBtn" type="button">Deep Work +</button>
         </div>
 
         <div class="status" id="statusText">Heute geht noch was.</div>
@@ -1263,6 +1312,7 @@
     const SELECTED_PROFILE_KEY = "focusTracker:selectedProfile";
     const CLOUD_MIGRATION_KEY = "focusTracker:cloudMigrationComplete";
     const AUTH_SESSION_KEY = "focusTracker:authSession";
+    const TIMER_STATE_KEY = "focusTracker:timerState";
     const TABLES = {
       [PROFILE_STORE]: "focus_profiles",
       [COUNT_STORE]: "focus_counts",
@@ -1299,12 +1349,15 @@
       shortMinutes: document.getElementById("shortMinutes"),
       longMinutes: document.getElementById("longMinutes"),
       todayDate: document.getElementById("todayDate"),
+      selectedDateInput: document.getElementById("selectedDateInput"),
       todayCount: document.getElementById("todayCount"),
       progressText: document.getElementById("progressText"),
       remainingText: document.getElementById("remainingText"),
       progressBar: document.getElementById("progressBar"),
       addBtn: document.getElementById("addBtn"),
       undoBtn: document.getElementById("undoBtn"),
+      selectedTodayBtn: document.getElementById("selectedTodayBtn"),
+      manualSessionBtn: document.getElementById("manualSessionBtn"),
       statusText: document.getElementById("statusText"),
       monthTotal: document.getElementById("monthTotal"),
       goalDays: document.getElementById("goalDays"),
@@ -1355,6 +1408,9 @@
     let reportRange = "week";
     let authSession = null;
     let authUser = null;
+    let selectedDate = dateKey();
+    let writeQueue = Promise.resolve();
+    let audioContext = null;
 
     const pad = (value) => String(value).padStart(2, "0");
     const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
@@ -1447,8 +1503,91 @@
       return `${CLOUD_MIGRATION_KEY}:${authUser?.id || "local"}`;
     }
 
+    function timerStateKey() {
+      return `${TIMER_STATE_KEY}:${authUser?.id || "local"}:${selectedProfileId || "none"}`;
+    }
+
     function defaultProfileId() {
       return `profile-${authUser.id.slice(0, 8)}-${uid().slice(-4)}`;
+    }
+
+    function queueWrite(task) {
+      writeQueue = writeQueue.then(task).catch((error) => {
+        console.error("Speichern fehlgeschlagen", error);
+        render();
+      });
+      return writeQueue;
+    }
+
+    function persistTimerState() {
+      if (!selectedProfileId) return;
+      const state = {
+        profileId: selectedProfileId,
+        mode: timerMode,
+        remaining: timerRemaining,
+        running: timerRunning,
+        savedAt: Date.now(),
+      };
+      localStorage.setItem(timerStateKey(), JSON.stringify(state));
+    }
+
+    function restoreTimerState() {
+      if (!selectedProfileId) return false;
+      try {
+        const state = JSON.parse(localStorage.getItem(timerStateKey()) || "null");
+        if (!state || state.profileId !== selectedProfileId) return false;
+        timerMode = state.mode || "focus";
+        timerRemaining = Math.max(0, Number(state.remaining) || modeMinutes(currentProfile(), timerMode) * 60);
+        if (state.running) {
+          const elapsed = Math.floor((Date.now() - Number(state.savedAt || Date.now())) / 1000);
+          timerRemaining = Math.max(0, timerRemaining - elapsed);
+        }
+        timerRunning = false;
+        timerStartedAt = null;
+        timerDirty = timerRemaining !== modeMinutes(currentProfile(), timerMode) * 60;
+        clearInterval(timerInterval);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function clearTimerState() {
+      localStorage.removeItem(timerStateKey());
+    }
+
+    function ensureAudio() {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      if (!audioContext) audioContext = new AudioContext();
+      if (audioContext.state === "suspended") audioContext.resume();
+      return audioContext;
+    }
+
+    function playTone(frequency, start, duration, volume) {
+      const context = ensureAudio();
+      if (!context) return;
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.0001, context.currentTime + start);
+      gain.gain.exponentialRampToValueAtTime(volume, context.currentTime + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + start + duration);
+      oscillator.connect(gain).connect(context.destination);
+      oscillator.start(context.currentTime + start);
+      oscillator.stop(context.currentTime + start + duration + 0.03);
+    }
+
+    function playCompletionSound(mode) {
+      if (mode === "focus") {
+        playTone(740, 0, 0.28, 0.22);
+        playTone(920, 0.32, 0.32, 0.24);
+        playTone(680, 0.7, 0.42, 0.18);
+        return;
+      }
+      playTone(820, 0, 0.16, 0.12);
+      playTone(620, 0.2, 0.18, 0.1);
     }
 
     async function openDatabase() {
@@ -1968,34 +2107,41 @@
       render();
     }
 
-    async function setTodayCount(nextCount) {
+    async function setCountForDate(day, nextCount) {
       const profile = currentProfile();
-      const today = dateKey();
       const record = {
-        id: countId(profile.id, today),
+        id: countId(profile.id, day),
         profileId: profile.id,
-        date: today,
+        date: day,
         count: Math.max(0, nextCount),
         updatedAt: new Date().toISOString(),
       };
       counts[record.id] = record;
-      await putRecord(COUNT_STORE, record);
       render();
+      queueWrite(() => putRecord(COUNT_STORE, record));
     }
 
-    async function saveSession(mode, minutes) {
+    function setTodayCount(nextCount) {
+      setCountForDate(selectedDate, nextCount);
+    }
+
+    async function saveSession(mode, minutes, day = dateKey()) {
       const profile = currentProfile();
       const session = {
-        id: `${profile.id}:${Date.now()}`,
+        id: `${profile.id}:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`,
         profileId: profile.id,
-        date: dateKey(),
+        date: day,
         mode,
         minutes,
         completedAt: new Date().toISOString(),
       };
       sessions.push(session);
-      await putRecord(SESSION_STORE, session);
       render();
+      await queueWrite(() => putRecord(SESSION_STORE, session));
+    }
+
+    async function addManualFocusSession() {
+      await saveSession("focus", currentProfile().focusMinutes, selectedDate);
     }
 
     function profileCounts() {
@@ -2008,9 +2154,13 @@
       return sessions.filter((row) => row.profileId === profile.id);
     }
 
-    function todayCount() {
+    function dayCount(day = selectedDate) {
       const profile = currentProfile();
-      return counts[countId(profile.id, dateKey())]?.count || 0;
+      return counts[countId(profile.id, day)]?.count || 0;
+    }
+
+    function todayCount() {
+      return dayCount(selectedDate);
     }
 
     function monthKeys(date) {
@@ -2036,7 +2186,7 @@
     }
 
     function reportDays() {
-      if (reportRange === "day") return [dateKey()];
+      if (reportRange === "day") return [selectedDate];
 
       if (reportRange === "week") {
         const start = startOfWeek(new Date());
@@ -2111,7 +2261,8 @@
       const remaining = Math.max(profile.target - count, 0);
       const percent = Math.min((count / profile.target) * 100, 100);
 
-      els.todayDate.textContent = formatDate(dateKey());
+      els.todayDate.textContent = formatDate(selectedDate);
+      els.selectedDateInput.value = selectedDate;
       els.targetInput.value = profile.target;
       els.todayCount.textContent = count;
       els.progressText.textContent = `${count} von ${profile.target}`;
@@ -2123,7 +2274,7 @@
         els.statusText.textContent = count === profile.target ? "Sauber. Tagesziel erreicht." : `${count - profile.target} über Ziel. Stark.`;
         els.statusText.classList.add("done");
       } else {
-        els.statusText.textContent = `Noch ${remaining} bis ${profile.target}.`;
+        els.statusText.textContent = selectedDate === dateKey() ? `Noch ${remaining} bis ${profile.target}.` : `Nachtrag: noch ${remaining} bis ${profile.target}.`;
         els.statusText.classList.remove("done");
       }
     }
@@ -2162,6 +2313,7 @@
 
         if (date.getMonth() !== activeMonth) day.classList.add("muted");
         if (key === today) day.classList.add("today");
+        if (key === selectedDate) day.classList.add("selected");
         if (count >= profile.target) day.classList.add("done");
         if (count > 0 && count < profile.target) day.classList.add("warn");
 
@@ -2171,6 +2323,11 @@
           <div class="day-mini" aria-hidden="true"><span style="width:${progress}%"></span></div>
         `;
         day.setAttribute("aria-label", `${formatDate(key)}: ${count} erledigt`);
+        day.addEventListener("click", () => {
+          selectedDate = key;
+          visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+          render();
+        });
         els.calendar.appendChild(day);
       });
     }
@@ -2213,7 +2370,7 @@
       els.trendList.innerHTML = "";
       rows.forEach((row) => {
         const percent = Math.min((row.minutes / maxMinutes) * 100, 100);
-        const label = reportRange === "day" ? "Heute" : reportRange === "month" ? shortDateLabel(row.date) : shortDayLabel(row.date);
+        const label = reportRange === "day" ? shortDayLabel(row.date) : reportRange === "month" ? shortDateLabel(row.date) : shortDayLabel(row.date);
         const line = document.createElement("div");
         line.className = "trend-row";
         line.innerHTML = `
@@ -2239,7 +2396,7 @@
         const row = document.createElement("div");
         row.className = "session-row";
         row.innerHTML = `
-          <strong>${reportRange === "day" ? "Heute" : shortDayLabel(session.date)}</strong>
+          <strong>${shortDayLabel(session.date)}</strong>
           <span>${timeLabel(session.completedAt)}</span>
           <span>${formatMinutes(session.minutes)}</span>
           <span>Fokus</span>
@@ -2269,6 +2426,8 @@
       clearInterval(timerInterval);
       const profile = currentProfile();
       timerRemaining = modeMinutes(profile, mode) * 60;
+      clearTimerState();
+      persistTimerState();
       renderTimer();
     }
 
@@ -2282,15 +2441,16 @@
       const profile = currentProfile();
       const completedMode = timerMode;
       const minutes = modeMinutes(profile, completedMode);
+      playCompletionSound(completedMode);
       resetTimerForMode(completedMode);
 
       if (completedMode === "focus") {
-        await saveSession("focus", minutes);
+        await saveSession("focus", minutes, dateKey());
         const shouldAddTodo = window.confirm("Fokusphase fertig. Einen erledigten To-do mitzählen?");
-        if (shouldAddTodo) await setTodayCount(todayCount() + 1);
+        if (shouldAddTodo) setCountForDate(dateKey(), dayCount(dateKey()) + 1);
         setTimerMode("short");
       } else {
-        await saveSession(completedMode, minutes);
+        await saveSession(completedMode, minutes, dateKey());
         setTimerMode("focus");
       }
     }
@@ -2303,6 +2463,7 @@
         timerRemaining = nextRemaining;
         timerStartedAt = Date.now();
         timerDirty = true;
+        persistTimerState();
         renderTimer();
       }
       if (timerRemaining === 0) finishTimer();
@@ -2313,13 +2474,16 @@
         timerRunning = false;
         timerStartedAt = null;
         clearInterval(timerInterval);
+        persistTimerState();
         renderTimer();
         return;
       }
 
+      ensureAudio();
       timerRunning = true;
       timerStartedAt = Date.now();
       timerInterval = setInterval(tick, 500);
+      persistTimerState();
       renderTimer();
     }
 
@@ -2397,7 +2561,7 @@
       db = await openDatabase();
       await loadState();
       await migrateBrowserDataToCloud();
-      resetTimerForMode("focus");
+      if (!restoreTimerState()) resetTimerForMode("focus");
       renderAuthState();
       render();
     }
@@ -2530,8 +2694,32 @@
 
     els.deleteProfile.addEventListener("click", deleteCurrentProfile);
 
-    els.addBtn.addEventListener("click", () => setTodayCount(todayCount() + 1));
+    document.addEventListener("pointerdown", () => ensureAudio(), { once: true });
+
+    els.addBtn.addEventListener("click", () => {
+      ensureAudio();
+      setTodayCount(todayCount() + 1);
+    });
     els.undoBtn.addEventListener("click", () => setTodayCount(todayCount() - 1));
+
+    els.selectedDateInput.addEventListener("change", () => {
+      if (!els.selectedDateInput.value) return;
+      selectedDate = els.selectedDateInput.value;
+      const date = dateFromKey(selectedDate);
+      visibleMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+      render();
+    });
+
+    els.selectedTodayBtn.addEventListener("click", () => {
+      selectedDate = dateKey();
+      visibleMonth = new Date();
+      render();
+    });
+
+    els.manualSessionBtn.addEventListener("click", () => {
+      ensureAudio();
+      addManualFocusSession();
+    });
 
     els.targetInput.addEventListener("change", () => {
       const value = Math.max(1, Number(els.targetInput.value) || defaults.target);
@@ -2576,9 +2764,12 @@
     });
 
     els.todayBtn.addEventListener("click", () => {
+      selectedDate = dateKey();
       visibleMonth = new Date();
       render();
     });
+
+    window.addEventListener("beforeunload", () => persistTimerState());
 
     els.exportBtn.addEventListener("click", exportData);
 
