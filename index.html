@@ -1408,7 +1408,7 @@
     let reportRange = "week";
     let authSession = null;
     let authUser = null;
-    let selectedDate = dateKey();
+    let selectedDate = "";
     let writeQueue = Promise.resolve();
     let audioContext = null;
 
@@ -2791,6 +2791,7 @@
     });
 
     async function boot() {
+      selectedDate = dateKey();
       parseAuthRedirect();
       loadStoredSession();
       try {
