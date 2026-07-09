@@ -1410,6 +1410,8 @@
     let authUser = null;
     let selectedDate = "";
     let writeQueue = Promise.resolve();
+    let refreshInFlight = null;
+    let syncInterval = null;
     let audioContext = null;
 
     const pad = (value) => String(value).padStart(2, "0");
@@ -1517,6 +1519,13 @@
         render();
       });
       return writeQueue;
+    }
+
+    function applyCountRows(countRows) {
+      counts = {};
+      countRows.forEach((row) => {
+        counts[row.id] = row;
+      });
     }
 
     function persistTimerState() {
@@ -1944,10 +1953,7 @@
       profiles = await getAll(PROFILE_STORE);
       const countRows = await getAll(COUNT_STORE);
       sessions = await getAll(SESSION_STORE);
-      counts = {};
-      countRows.forEach((row) => {
-        counts[row.id] = row;
-      });
+      applyCountRows(countRows);
 
       if (!profiles.length) {
         const profile = {
@@ -2023,10 +2029,7 @@
       profiles = await getAll(PROFILE_STORE);
       const countRows = await getAll(COUNT_STORE);
       sessions = await getAll(SESSION_STORE);
-      counts = {};
-      countRows.forEach((row) => {
-        counts[row.id] = row;
-      });
+      applyCountRows(countRows);
     }
 
     function readLocalStorageStore(storeName) {
@@ -2122,22 +2125,52 @@
       render();
     }
 
-    async function setCountForDate(day, nextCount) {
+    async function incrementCloudCount(profileId, day, delta) {
+      const rows = await cloudRequest("rpc/increment_focus_count", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          p_profile_id: profileId,
+          p_date: day,
+          p_delta: delta,
+          p_app_key: APP_KEY,
+        }),
+      });
+      return Array.isArray(rows) && rows[0] ? Number(rows[0].count) || 0 : 0;
+    }
+
+    function changeCountForDate(day, delta) {
       const profile = currentProfile();
+      const current = dayCount(day);
       const record = {
         id: countId(profile.id, day),
         profileId: profile.id,
         date: day,
-        count: Math.max(0, nextCount),
+        count: Math.max(0, current + delta),
         updatedAt: new Date().toISOString(),
       };
       counts[record.id] = record;
       render();
-      queueWrite(() => putRecord(COUNT_STORE, record));
+
+      queueWrite(async () => {
+        if (dbMode === "supabase") {
+          const nextCount = await incrementCloudCount(profile.id, day, delta);
+          counts[record.id] = {
+            ...record,
+            count: nextCount,
+            updatedAt: new Date().toISOString(),
+          };
+        } else {
+          await putRecord(COUNT_STORE, record);
+        }
+        render();
+      });
     }
 
-    function setTodayCount(nextCount) {
-      setCountForDate(selectedDate, nextCount);
+    function changeSelectedCount(delta) {
+      changeCountForDate(selectedDate, delta);
     }
 
     async function saveSession(mode, minutes, day = dateKey()) {
@@ -2465,8 +2498,6 @@
 
       if (completedMode === "focus") {
         await saveSession("focus", minutes, dateKey());
-        const shouldAddTodo = window.confirm("Fokusphase fertig. Einen erledigten To-do mitzählen?");
-        if (shouldAddTodo) setCountForDate(dateKey(), dayCount(dateKey()) + 1);
         setTimerMode("short");
       } else {
         await saveSession(completedMode, minutes, dateKey());
@@ -2583,6 +2614,46 @@
       if (!restoreTimerState()) resetTimerForMode("focus");
       renderAuthState();
       render();
+      startCloudSync();
+    }
+
+    async function refreshCloudState() {
+      if (dbMode !== "supabase" || !authUser?.id) return;
+      if (refreshInFlight) return refreshInFlight;
+
+      refreshInFlight = writeQueue
+        .then(async () => {
+          const [nextProfiles, nextCounts, nextSessions] = await Promise.all([
+            getAll(PROFILE_STORE),
+            getAll(COUNT_STORE),
+            getAll(SESSION_STORE),
+          ]);
+          profiles = nextProfiles;
+          applyCountRows(nextCounts);
+          sessions = nextSessions;
+          if (!profiles.some((profile) => profile.id === selectedProfileId) && profiles.length) {
+            selectedProfileId = profiles[0].id;
+            localStorage.setItem(selectedProfileKey(), selectedProfileId);
+          }
+          render();
+        })
+        .catch((error) => console.warn("Cloud-Abgleich fehlgeschlagen", error))
+        .finally(() => {
+          refreshInFlight = null;
+        });
+
+      return refreshInFlight;
+    }
+
+    function startCloudSync() {
+      if (syncInterval) clearInterval(syncInterval);
+      if (dbMode !== "supabase") return;
+      syncInterval = setInterval(refreshCloudState, 30000);
+    }
+
+    function stopCloudSync() {
+      if (syncInterval) clearInterval(syncInterval);
+      syncInterval = null;
     }
 
     async function signIn(email, password) {
@@ -2630,6 +2701,7 @@
       }
 
       clearInterval(timerInterval);
+      stopCloudSync();
       clearAuthSession();
       profiles = [];
       counts = {};
@@ -2717,9 +2789,9 @@
 
     els.addBtn.addEventListener("click", () => {
       ensureAudio();
-      setTodayCount(todayCount() + 1);
+      changeSelectedCount(1);
     });
-    els.undoBtn.addEventListener("click", () => setTodayCount(todayCount() - 1));
+    els.undoBtn.addEventListener("click", () => changeSelectedCount(-1));
 
     els.selectedDateInput.addEventListener("change", () => {
       if (!els.selectedDateInput.value) return;
@@ -2789,6 +2861,10 @@
     });
 
     window.addEventListener("beforeunload", () => persistTimerState());
+    window.addEventListener("focus", refreshCloudState);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) refreshCloudState();
+    });
 
     els.exportBtn.addEventListener("click", exportData);
 
